@@ -11,6 +11,7 @@ class SamsungTvClient(private val ip: String) {
 
     var token: String? = null
     var onStatus: ((String) -> Unit)? = null
+    var onApps: ((String) -> Unit)? = null
 
     fun connect() {
         val name = Base64.encodeToString(
@@ -28,10 +29,28 @@ class SamsungTvClient(private val ip: String) {
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val json = JSONObject(text)
-                if (json.optString("event") == "ms.channel.connect") {
+                val event = json.optString("event")
+
+                if (event == "ms.channel.connect") {
                     val data = json.optJSONObject("data")
-                    token = data?.optString("token")?.takeIf { it.isNotEmpty() } ?: token
+                    token = data?.optString("token")
+                        ?.takeIf { it.isNotEmpty() } ?: token
                     onStatus?.invoke("Paired")
+                }
+
+                if (event == "ed.installedApp.get") {
+                    val list = json.optJSONObject("data")?.optJSONArray("data")
+                    val sb = StringBuilder()
+                    if (list != null) {
+                        for (i in 0 until list.length()) {
+                            val a = list.getJSONObject(i)
+                            sb.append(a.optString("name"))
+                                .append(": ")
+                                .append(a.optString("appId"))
+                                .append("\n")
+                        }
+                    }
+                    onApps?.invoke(sb.toString())
                 }
             }
 
@@ -70,6 +89,17 @@ class SamsungTvClient(private val ip: String) {
                     put("action_type", "DEEP_LINK")
                     put("appId", appId)
                 })
+            })
+        }
+        socket?.send(msg.toString())
+    }
+
+    fun listApps() {
+        val msg = JSONObject().apply {
+            put("method", "ms.channel.emit")
+            put("params", JSONObject().apply {
+                put("event", "ed.installedApp.get")
+                put("to", "host")
             })
         }
         socket?.send(msg.toString())
