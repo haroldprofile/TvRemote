@@ -3,23 +3,28 @@ package com.harold.tvremote
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.isSystemInDarkTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(
-    colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-) {
-    Surface(modifier = Modifier.fillMaxSize()) { RemoteScreen() }
-            } 
+                colorScheme = if (isSystemInDarkTheme()) darkColorScheme()
+                else lightColorScheme()
+            ) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    RemoteScreen()
+                }
+            }
         }
     }
 }
@@ -28,10 +33,15 @@ class MainActivity : ComponentActivity() {
 fun RemoteScreen() {
     var ip by remember { mutableStateOf("192.168.1.100") }
     var status by remember { mutableStateOf("Not connected") }
+    var apps by remember { mutableStateOf("") }
+    var appId by remember { mutableStateOf("nz.bickford.tizentube") }
     var tv by remember { mutableStateOf<SamsungTvClient?>(null) }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -45,6 +55,7 @@ fun RemoteScreen() {
             tv?.disconnect()
             val c = SamsungTvClient(ip)
             c.onStatus = { status = it }
+            c.onApps = { apps = it }
             c.connect()
             tv = c
         }) { Text("Connect") }
@@ -71,8 +82,15 @@ fun RemoteScreen() {
             Button(onClick = { tv?.sendKey("KEY_CHDOWN") }) { Text("Ch -") }
             Button(onClick = { tv?.sendKey("KEY_CHUP") }) { Text("Ch +") }
         }
-        Button(onClick = { tv?.launchApp("111299001912") }) {
-            Text("Open YouTube")
-        }
+
+        OutlinedTextField(
+            value = appId,
+            onValueChange = { appId = it },
+            label = { Text("App ID") },
+            singleLine = true
+        )
+        Button(onClick = { tv?.launchApp(appId) }) { Text("Open TizenTube") }
+        Button(onClick = { tv?.listApps() }) { Text("Find apps") }
+        Text(apps)
     }
 }
