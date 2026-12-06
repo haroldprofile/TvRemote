@@ -16,10 +16,24 @@ class AppStore(context: Context) {
             prefs.edit().putString("ip", value).apply()
         }
 
-    fun tokenFor(ip: String): String? = prefs.getString("token_$ip", null)
+    var brand: Brand
+        get() = Brand.values().firstOrNull { it.name == prefs.getString("brand", null) } ?: Brand.SAMSUNG
+        set(value) {
+            prefs.edit().putString("brand", value.name).apply()
+        }
 
-    fun saveToken(ip: String, token: String) {
-        prefs.edit().putString("token_$ip", token).apply()
+    // Samsung keeps its old key so existing pairings survive. Google TV stores the client certificate here.
+    private fun tokenKey(brand: Brand, ip: String) =
+        if (brand == Brand.SAMSUNG) "token_$ip" else "token_${brand.name}_$ip"
+
+    fun tokenFor(brand: Brand, ip: String): String? = prefs.getString(tokenKey(brand, ip), null)
+
+    fun saveToken(brand: Brand, ip: String, token: String) {
+        prefs.edit().putString(tokenKey(brand, ip), token).apply()
+    }
+
+    fun forgetToken(brand: Brand, ip: String) {
+        prefs.edit().remove(tokenKey(brand, ip)).apply()
     }
 
     fun loadApps(): List<TvApp> {

@@ -17,7 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
@@ -96,6 +100,7 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                 }
             }
         ) { padding ->
+            if (vm.showPairing) PairingDialog(vm)
             Box(modifier = Modifier.padding(padding).fillMaxSize()) {
                 when (tab) {
                     0 -> RemoteTab(vm)
@@ -106,6 +111,33 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
             }
         }
     }
+}
+
+@Composable
+fun PairingDialog(vm: RemoteViewModel) {
+    var code by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { vm.cancelPairing() },
+        containerColor = Panel,
+        title = { Text("Pair with the TV", color = TextMain) },
+        text = {
+            Column {
+                Text("Type the 6-character code now shown on the TV screen.", color = TextDim, fontSize = 14.sp)
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.take(6).uppercase() },
+                    singleLine = true,
+                    label = { Text("Code") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                )
+                if (vm.pairingError.isNotEmpty()) {
+                    Text(vm.pairingError, color = Danger, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { vm.submitPairingCode(code) }) { Text("Pair") } },
+        dismissButton = { TextButton(onClick = { vm.cancelPairing() }) { Text("Cancel") } }
+    )
 }
 
 @Composable

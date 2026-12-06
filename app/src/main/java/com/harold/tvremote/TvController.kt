@@ -14,6 +14,15 @@ sealed class SendResult {
     data class NotSupported(val message: String) : SendResult()
 }
 
+/** Controllers that pair with a code shown on the TV (Google TV). */
+interface PairingCapable {
+    /** Called when the TV is showing a code and the app should ask for it. */
+    var onPairingNeeded: (() -> Unit)?
+
+    /** Returns an error message when the code is malformed, or null when it was accepted for checking. */
+    fun submitPairingCode(code: String): String?
+}
+
 interface TvController {
     var onStatus: ((String) -> Unit)?
     var onApps: ((List<TvApp>) -> Unit)?

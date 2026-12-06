@@ -29,6 +29,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var busy by mutableStateOf(false)
         private set
+    var brand by mutableStateOf(store.brand)
+        private set
+    var showPairing by mutableStateOf(false)
+        private set
+    var pairingError by mutableStateOf("")
+        private set
 
     /** Shown when the connected TV cannot do what was asked. Cleared by the next action that works. */
     var notice by mutableStateOf("")
@@ -57,15 +63,41 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         }
         client?.close()
         status = "Connecting..."
-        val c = SamsungTvClient(address, store.tokenFor(address))
-        c.onStatus = { status = it }
-        c.onToken = { store.saveToken(address, it) }
+        val b = brand
+        val c: TvController = when (b) {
+            Brand.SAMSUNG -> SamsungTvClient(address, store.tokenFor(b, address))
+            Brand.TCL_GOOGLE_TV -> TclGoogleTvClient(address, store.tokenFor(b, address))
+        }
+        showPairing = false
+        c.onStatus = {
+            status = it
+            if (it == "Paired") showPairing = false
+        }
+        c.onToken = { store.saveToken(b, address, it) }
+        (c as? PairingCapable)?.onPairingNeeded = { showPairing = true }
         c.onApps = { list ->
             tvApps = list
             tvAppsMessage = if (list.isEmpty()) "The TV did not return any apps." else ""
         }
         client = c
         c.connect()
+    }
+
+    fun selectBrand(value: Brand) {
+        if (value == brand) return
+        disconnect()
+        brand = value
+        store.brand = value
+    }
+
+    fun submitPairingCode(code: String) {
+        pairingError = (client as? PairingCapable)?.submitPairingCode(code) ?: ""
+    }
+
+    fun cancelPairing() {
+        showPairing = false
+        pairingError = ""
+        disconnect()
     }
 
     fun disconnect() {
