@@ -78,6 +78,7 @@ class AppStore(context: Context) {
         prefs.edit().putString(appsKey(brand, ip), array.toString()).apply()
     }
 
+    companion object {
     fun defaultApps(brand: Brand) = when (brand) {
         Brand.SAMSUNG -> listOf(
             TvApp("YouTube", "111299001912"),
@@ -87,5 +88,6 @@ class AppStore(context: Context) {
             TvApp("YouTube", "com.google.android.youtube.tv"),
             TvApp("Netflix", "com.netflix.ninja")
         )
+    }
     }
 }

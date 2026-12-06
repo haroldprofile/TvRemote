@@ -1,6 +1,5 @@
 package com.harold.tvremote
 
-import android.util.Base64
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -9,12 +8,18 @@ import okhttp3.WebSocketListener
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-class SamsungTvClient(private val ip: String, savedToken: String?) : TvController {
+class SamsungTvClient(
+    private val ip: String,
+    savedToken: String?,
+    private val securePort: Int = 8002,
+    private val plainPort: Int = 8001
+) : TvController {
 
     override var onStatus: ((String) -> Unit)? = null
     override var onToken: ((String) -> Unit)? = null
@@ -73,10 +78,10 @@ class SamsungTvClient(private val ip: String, savedToken: String?) : TvControlle
     }
 
     private fun open(secure: Boolean) {
-        val name = Base64.encodeToString("TvRemote".toByteArray(), Base64.NO_WRAP)
+        val name = Base64.getEncoder().encodeToString("TvRemote".toByteArray())
         val tokenPart = token?.let { "&token=$it" } ?: ""
         val path = "/api/v2/channels/samsung.remote.control?name=$name$tokenPart"
-        val url = if (secure) "wss://$ip:8002$path" else "ws://$ip:8001$path"
+        val url = if (secure) "wss://$ip:$securePort$path" else "ws://$ip:$plainPort$path"
         var opened = false
 
         socket = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
@@ -155,7 +160,7 @@ class SamsungTvClient(private val ip: String, savedToken: String?) : TvControlle
     }
 
     override fun sendText(text: String): SendResult {
-        val encoded = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
+        val encoded = Base64.getEncoder().encodeToString(text.toByteArray())
         send(remote(JSONObject().apply {
             put("Cmd", encoded)
             put("DataOfCmd", "base64")
