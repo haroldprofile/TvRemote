@@ -36,8 +36,13 @@ class AppStore(context: Context) {
         prefs.edit().remove(tokenKey(brand, ip)).apply()
     }
 
-    fun loadApps(): List<TvApp> {
-        val raw = prefs.getString("apps", null) ?: return defaultApps()
+    // Apps are kept per brand and per TV address. Samsung falls back to the old single list.
+    private fun appsKey(brand: Brand, ip: String) = "apps_${brand.name}_$ip"
+
+    fun loadApps(brand: Brand, ip: String): List<TvApp> {
+        val raw = prefs.getString(appsKey(brand, ip), null)
+            ?: (if (brand == Brand.SAMSUNG) prefs.getString("apps", null) else null)
+            ?: return defaultApps(brand)
         return try {
             val array = JSONArray(raw)
             (0 until array.length()).map {
@@ -45,18 +50,24 @@ class AppStore(context: Context) {
                 TvApp(o.getString("name"), o.getString("id"))
             }
         } catch (e: Exception) {
-            defaultApps()
+            defaultApps(brand)
         }
     }
 
-    fun saveApps(list: List<TvApp>) {
+    fun saveApps(brand: Brand, ip: String, list: List<TvApp>) {
         val array = JSONArray()
         list.forEach { array.put(JSONObject().put("name", it.name).put("id", it.id)) }
-        prefs.edit().putString("apps", array.toString()).apply()
+        prefs.edit().putString(appsKey(brand, ip), array.toString()).apply()
     }
 
-    private fun defaultApps() = listOf(
-        TvApp("YouTube", "111299001912"),
-        TvApp("Netflix", "3201907018807")
-    )
+    fun defaultApps(brand: Brand) = when (brand) {
+        Brand.SAMSUNG -> listOf(
+            TvApp("YouTube", "111299001912"),
+            TvApp("Netflix", "3201907018807")
+        )
+        Brand.TCL_GOOGLE_TV -> listOf(
+            TvApp("YouTube", "com.google.android.youtube.tv"),
+            TvApp("Netflix", "com.netflix.ninja")
+        )
+    }
 }

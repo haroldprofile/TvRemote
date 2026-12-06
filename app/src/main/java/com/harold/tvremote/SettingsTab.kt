@@ -40,6 +40,17 @@ fun SettingsTab(vm: RemoteViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         SectionCard("TV connection") {
+            Text("TV brand", color = TextMain, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Brand.values().forEach { b ->
+                    Key3D(
+                        b.label,
+                        Modifier.weight(1f),
+                        base = if (vm.brand == b) Accent else KeyBase,
+                        fontSize = 14.sp
+                    ) { vm.selectBrand(b) }
+                }
+            }
             OutlinedTextField(
                 value = vm.ip,
                 onValueChange = { vm.updateIp(it) },
@@ -48,13 +59,26 @@ fun SettingsTab(vm: RemoteViewModel) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth()
             )
+            Key3D(
+                if (vm.scanning) "Scanning..." else "Scan network for TVs",
+                Modifier.fillMaxWidth()
+            ) { if (!vm.scanning) vm.scan() }
+            if (vm.scanMessage.isNotEmpty()) {
+                Text(vm.scanMessage, color = TextDim, fontSize = 13.sp)
+            }
+            vm.found.toList().forEach { tv ->
+                Key3D("${tv.name}  ${tv.host}", Modifier.fillMaxWidth(), faceHeight = 44.dp, fontSize = 14.sp) {
+                    vm.updateIp(tv.host)
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Key3D("Connect", Modifier.weight(1f), base = Accent) { vm.connect() }
                 Key3D("Disconnect", Modifier.weight(1f)) { vm.disconnect() }
             }
             Text(vm.status, color = TextDim, fontSize = 13.sp)
             Text(
-                "The first time, the TV shows a pop-up. Choose Allow.",
+                if (vm.brand == Brand.SAMSUNG) "The first time, the TV shows a pop-up. Choose Allow."
+                else "The first time, the TV shows a code. Type it in the box that opens here.",
                 color = TextDim,
                 fontSize = 13.sp
             )
@@ -80,6 +104,13 @@ fun SettingsTab(vm: RemoteViewModel) {
                 }
             }
             Text("Register an app", color = TextMain, fontWeight = FontWeight.SemiBold)
+            if (vm.brand == Brand.TCL_GOOGLE_TV) {
+                Text(
+                    "Google TV does not share its app list. Type the package name (com.netflix.ninja) or an app link. Names are not checked against the TV.",
+                    color = TextDim,
+                    fontSize = 13.sp
+                )
+            }
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -90,7 +121,7 @@ fun SettingsTab(vm: RemoteViewModel) {
             OutlinedTextField(
                 value = id,
                 onValueChange = { id = it },
-                label = { Text("App ID") },
+                label = { Text(vm.brand.appFieldLabel) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -101,7 +132,7 @@ fun SettingsTab(vm: RemoteViewModel) {
             }
         }
 
-        SectionCard("Apps installed on the TV") {
+        if (vm.brand == Brand.SAMSUNG) SectionCard("Apps installed on the TV") {
             Text(
                 "Connect first, then tap Find apps. Tap Add next to an app to put it on the Remote tab. This is the easiest way to get the TizenTube ID.",
                 color = TextDim,

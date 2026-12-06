@@ -43,7 +43,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     val connected: Boolean get() = status == "Paired"
 
     init {
-        apps.addAll(store.loadApps())
+        apps.addAll(store.loadApps(brand, ip.trim()))
         if (ip.isNotBlank()) connect()
         checkUpdate()
     }
@@ -53,6 +53,38 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun updateIp(value: String) {
         ip = value
         store.ip = value
+        reloadApps()
+    }
+
+    private fun reloadApps() {
+        apps.clear()
+        apps.addAll(store.loadApps(brand, ip.trim()))
+        tvApps = emptyList()
+        tvAppsMessage = ""
+    }
+
+    // ---- network scan ----
+
+    private val scanner = TvScanner(application)
+    val found = mutableStateListOf<FoundTv>()
+    var scanning by mutableStateOf(false)
+        private set
+    var scanMessage by mutableStateOf("")
+        private set
+
+    fun scan() {
+        found.clear()
+        scanning = true
+        scanMessage = "Looking for ${brand.label} TVs..."
+        scanner.start(brand, 8, onFound = { tv ->
+            if (found.none { it.host == tv.host }) found.add(tv)
+            if (ip.isBlank()) updateIp(tv.host)
+        }, onDone = { error ->
+            scanning = false
+            scanMessage = error
+                ?: if (found.isEmpty()) "No ${brand.label} TV found. Check that the phone and TV share the Wi-Fi."
+                else "Tap a TV to use its address."
+        })
     }
 
     fun connect() {
@@ -88,6 +120,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         disconnect()
         brand = value
         store.brand = value
+        found.clear()
+        scanMessage = ""
+        reloadApps()
     }
 
     fun submitPairingCode(code: String) {
@@ -128,12 +163,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         if (n.isEmpty() || i.isEmpty()) return
         apps.removeAll { it.id == i }
         apps.add(TvApp(n, i))
-        store.saveApps(apps.toList())
+        store.saveApps(brand, ip.trim(), apps.toList())
     }
 
     fun removeApp(app: TvApp) {
         apps.remove(app)
-        store.saveApps(apps.toList())
+        store.saveApps(brand, ip.trim(), apps.toList())
     }
 
     fun listAppsOnTv() {
@@ -201,6 +236,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        scanner.stop()
         client?.close()
     }
 }
