@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun SettingsTab(vm: RemoteViewModel) {
-    var name by remember { mutableStateOf("") }
-    var id by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -39,6 +37,68 @@ fun SettingsTab(vm: RemoteViewModel) {
             .padding(horizontal = 18.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        SectionCard("Connection mode") {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Key3D("Wi-Fi", Modifier.weight(1f), base = if (!vm.bluetoothMode) Accent else KeyBase) {
+                    vm.selectMode(false)
+                }
+                Key3D("Bluetooth", Modifier.weight(1f), base = if (vm.bluetoothMode) Accent else KeyBase) {
+                    vm.selectMode(true)
+                }
+            }
+            Text(
+                if (vm.bluetoothMode) "Backup mode for when the phone and TV share no Wi-Fi."
+                else "Wi-Fi is the main mode and supports every feature.",
+                color = TextDim,
+                fontSize = 13.sp
+            )
+        }
+
+        if (vm.bluetoothMode) BluetoothSection(vm) else WifiSections(vm)
+
+        SectionCard("Updates") {
+            Text("Installed version: ${vm.currentVersion()}", color = TextMain)
+            Text(
+                vm.updateText.ifEmpty { "Tap the button to look for a new release." },
+                color = TextDim,
+                fontSize = 13.sp
+            )
+            Key3D(
+                if (vm.busy) "Please wait..." else "Check for updates",
+                Modifier.fillMaxWidth()
+            ) {
+                if (!vm.busy) vm.checkUpdate()
+            }
+            vm.updateInfo?.let { info ->
+                Key3D("Install version ${info.version}", Modifier.fillMaxWidth(), base = Accent) {
+                    if (!vm.busy) vm.installUpdate()
+                }
+                if (info.notes.isNotBlank()) {
+                    Text(info.notes.take(400), color = TextDim, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Panel, RoundedCornerShape(24.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(title, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        content()
+    }
+}
+
+@Composable
+private fun WifiSections(vm: RemoteViewModel) {
+    var name by remember { mutableStateOf("") }
+    var id by remember { mutableStateOf("") }
         SectionCard("TV connection") {
             Text("TV brand", color = TextMain, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -158,42 +218,4 @@ fun SettingsTab(vm: RemoteViewModel) {
                 }
             }
         }
-
-        SectionCard("Updates") {
-            Text("Installed version: ${vm.currentVersion()}", color = TextMain)
-            Text(
-                vm.updateText.ifEmpty { "Tap the button to look for a new release." },
-                color = TextDim,
-                fontSize = 13.sp
-            )
-            Key3D(
-                if (vm.busy) "Please wait..." else "Check for updates",
-                Modifier.fillMaxWidth()
-            ) {
-                if (!vm.busy) vm.checkUpdate()
-            }
-            vm.updateInfo?.let { info ->
-                Key3D("Install version ${info.version}", Modifier.fillMaxWidth(), base = Accent) {
-                    if (!vm.busy) vm.installUpdate()
-                }
-                if (info.notes.isNotBlank()) {
-                    Text(info.notes.take(400), color = TextDim, fontSize = 12.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, RoundedCornerShape(24.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(title, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        content()
-    }
 }

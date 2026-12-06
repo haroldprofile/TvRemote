@@ -16,6 +16,24 @@ class AppStore(context: Context) {
             prefs.edit().putString("ip", value).apply()
         }
 
+    var bluetoothMode: Boolean
+        get() = prefs.getBoolean("bt_mode", false)
+        set(value) {
+            prefs.edit().putBoolean("bt_mode", value).apply()
+        }
+
+    var btAddress: String
+        get() = prefs.getString("bt_address", "") ?: ""
+        set(value) {
+            prefs.edit().putString("bt_address", value).apply()
+        }
+
+    var btMouse: Boolean
+        get() = prefs.getBoolean("bt_mouse", false)
+        set(value) {
+            prefs.edit().putBoolean("bt_mouse", value).apply()
+        }
+
     var brand: Brand
         get() = Brand.values().firstOrNull { it.name == prefs.getString("brand", null) } ?: Brand.SAMSUNG
         set(value) {

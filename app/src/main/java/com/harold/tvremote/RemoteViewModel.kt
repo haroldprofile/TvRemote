@@ -33,6 +33,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var showPairing by mutableStateOf(false)
         private set
+    var bluetoothMode by mutableStateOf(store.bluetoothMode)
+        private set
+    var btAddress by mutableStateOf(store.btAddress)
+        private set
+    var btMouse by mutableStateOf(store.btMouse)
+        private set
     var pairingError by mutableStateOf("")
         private set
 
@@ -44,7 +50,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         apps.addAll(store.loadApps(brand, ip.trim()))
-        if (ip.isNotBlank()) connect()
+        if (if (bluetoothMode) btAddress.isNotBlank() else ip.isNotBlank()) connect()
         checkUpdate()
     }
 
@@ -88,6 +94,11 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun connect() {
+        if (bluetoothMode) {
+            connectBluetooth()
+            return
+        }
+        notice = ""
         val address = ip.trim()
         if (address.isEmpty()) {
             status = "Enter the TV address in Settings"
@@ -111,6 +122,44 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             tvApps = list
             tvAppsMessage = if (list.isEmpty()) "The TV did not return any apps." else ""
         }
+        client = c
+        c.connect()
+    }
+
+    fun selectMode(bluetooth: Boolean) {
+        if (bluetooth == bluetoothMode) return
+        disconnect()
+        bluetoothMode = bluetooth
+        store.bluetoothMode = bluetooth
+        notice = ""
+    }
+
+    fun selectBluetoothDevice(address: String) {
+        btAddress = address
+        store.btAddress = address
+    }
+
+    fun setBluetoothMouse(on: Boolean) {
+        btMouse = on
+        store.btMouse = on
+    }
+
+    private fun connectBluetooth() {
+        client?.close()
+        client = null
+        val problem = BluetoothSupport.problem(ctx)
+        if (problem != null) {
+            status = problem
+            return
+        }
+        if (btAddress.isBlank()) {
+            status = "Choose the TV in the Bluetooth list in Settings"
+            return
+        }
+        status = "Connecting..."
+        notice = "Bluetooth mode cannot launch or list apps, and Power or Source may not work."
+        val c = BluetoothHidController(ctx, btAddress, btMouse)
+        c.onStatus = { status = it }
         client = c
         c.connect()
     }
