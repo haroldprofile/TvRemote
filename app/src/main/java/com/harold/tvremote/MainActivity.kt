@@ -3,26 +3,92 @@ package com.harold.tvremote
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(
-                colorScheme = if (isSystemInDarkTheme()) darkColorScheme()
-                else lightColorScheme()
-            ) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    RemoteScreen()
+            TvTheme { TvRemoteApp() }
+        }
+    }
+}
+
+private val tabs = listOf(
+    "🎛" to "Remote",
+    "👆" to "Touchpad",
+    "⌨" to "Keyboard",
+    "⚙" to "Settings"
+)
+
+@Composable
+fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { StatusBar(vm) },
+            bottomBar = {
+                NavigationBar(containerColor = Panel) {
+                    tabs.forEachIndexed { index, (icon, label) ->
+                        NavigationBarItem(
+                            selected = tab == index,
+                            onClick = { tab = index },
+                            icon = { Text(icon, fontSize = 20.sp) },
+                            label = { Text(label, fontSize = 11.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Accent.copy(alpha = 0.4f),
+                                selectedTextColor = TextMain,
+                                unselectedTextColor = TextDim
+                            )
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                when (tab) {
+                    0 -> RemoteTab(vm)
+                    1 -> TouchpadTab(vm)
+                    2 -> KeyboardTab(vm)
+                    else -> SettingsTab(vm)
                 }
             }
         }
@@ -30,67 +96,36 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun RemoteScreen() {
-    var ip by remember { mutableStateOf("192.168.1.100") }
-    var status by remember { mutableStateOf("Not connected") }
-    var apps by remember { mutableStateOf("") }
-    var appId by remember { mutableStateOf("nz.bickford.tizentube") }
-    var tv by remember { mutableStateOf<SamsungTvClient?>(null) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+fun StatusBar(vm: RemoteViewModel) {
+    val dot = when {
+        vm.connected -> Good
+        vm.status.startsWith("Failed") || vm.status.startsWith("TV denied") -> Danger
+        else -> Warn
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        OutlinedTextField(
-            value = ip,
-            onValueChange = { ip = it },
-            label = { Text("TV IP address") },
-            singleLine = true
-        )
-        Button(onClick = {
-            tv?.disconnect()
-            val c = SamsungTvClient(ip)
-            c.onStatus = { status = it }
-            c.onApps = { apps = it }
-            c.connect()
-            tv = c
-        }) { Text("Connect") }
-        Text(status)
-
-        Button(onClick = { tv?.sendKey("KEY_POWER") }) { Text("Power") }
-        Button(onClick = { tv?.sendKey("KEY_UP") }) { Text("Up") }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { tv?.sendKey("KEY_LEFT") }) { Text("Left") }
-            Button(onClick = { tv?.sendKey("KEY_ENTER") }) { Text("OK") }
-            Button(onClick = { tv?.sendKey("KEY_RIGHT") }) { Text("Right") }
+        Text("TV Remote", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Panel)
+                .clickable { vm.connect() }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.size(10.dp).background(dot, CircleShape))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = vm.status,
+                color = TextMain,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 190.dp)
+            )
         }
-        Button(onClick = { tv?.sendKey("KEY_DOWN") }) { Text("Down") }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { tv?.sendKey("KEY_RETURN") }) { Text("Back") }
-            Button(onClick = { tv?.sendKey("KEY_HOME") }) { Text("Home") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { tv?.sendKey("KEY_VOLDOWN") }) { Text("Vol -") }
-            Button(onClick = { tv?.sendKey("KEY_MUTE") }) { Text("Mute") }
-            Button(onClick = { tv?.sendKey("KEY_VOLUP") }) { Text("Vol +") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { tv?.sendKey("KEY_CHDOWN") }) { Text("Ch -") }
-            Button(onClick = { tv?.sendKey("KEY_CHUP") }) { Text("Ch +") }
-        }
-
-        OutlinedTextField(
-            value = appId,
-            onValueChange = { appId = it },
-            label = { Text("App ID") },
-            singleLine = true
-        )
-        Button(onClick = { tv?.launchApp(appId) }) { Text("Open TizenTube") }
-        Button(onClick = { tv?.listApps() }) { Text("Find apps") }
-        Text(apps)
     }
 }

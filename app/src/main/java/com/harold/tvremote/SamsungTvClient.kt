@@ -1,86 +1,156 @@
 package com.harold.tvremote
 
 import android.util.Base64
-import okhttp3.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONObject
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 
-class SamsungTvClient(private val ip: String) {
+class SamsungTvClient(private val ip: String, savedToken: String?) {
 
-    private val client = OkHttpClient()
-    private var socket: WebSocket? = null
-
-    var token: String? = null
     var onStatus: ((String) -> Unit)? = null
-    var onApps: ((String) -> Unit)? = null
+    var onToken: ((String) -> Unit)? = null
+    var onApps: ((List<TvApp>) -> Unit)? = null
+
+    private var token: String? = savedToken
+    private var socket: WebSocket? = null
+    private var closedByUser = false
+    private val http: OkHttpClient = buildClient()
+
+    // Samsung TVs answer on port 8002 with a self-signed certificate, so certificate
+    // checks are skipped for this client, which only ever talks to the TV on your Wi-Fi.
+    private fun buildClient(): OkHttpClient {
+        val trustAll = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
+            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
+            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+        }
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, arrayOf<TrustManager>(trustAll), SecureRandom())
+        return OkHttpClient.Builder()
+            .sslSocketFactory(context.socketFactory, trustAll)
+            .hostnameVerifier { _, _ -> true }
+            .pingInterval(20, TimeUnit.SECONDS)
+            .build()
+    }
 
     fun connect() {
-        val name = Base64.encodeToString(
-            "HaroldRemote".toByteArray(), Base64.NO_WRAP
-        )
-        val tokenPart = if (token != null) "&token=$token" else ""
-        val url = "ws://$ip:8001/api/v2/channels/samsung.remote.control" +
-            "?name=$name$tokenPart"
+        closedByUser = false
+        open(secure = true)
+    }
 
-        val request = Request.Builder().url(url).build()
-        socket = client.newWebSocket(request, object : WebSocketListener() {
+    private fun open(secure: Boolean) {
+        val name = Base64.encodeToString("TvRemote".toByteArray(), Base64.NO_WRAP)
+        val tokenPart = token?.let { "&token=$it" } ?: ""
+        val path = "/api/v2/channels/samsung.remote.control?name=$name$tokenPart"
+        val url = if (secure) "wss://$ip:8002$path" else "ws://$ip:8001$path"
+        var opened = false
+
+        socket = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                onStatus?.invoke("Connected")
+                opened = true
+                onStatus?.invoke("Waiting for the TV to allow this phone")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                val json = JSONObject(text)
-                val event = json.optString("event")
-
-                if (event == "ms.channel.connect") {
-                    val data = json.optJSONObject("data")
-                    token = data?.optString("token")
-                        ?.takeIf { it.isNotEmpty() } ?: token
-                    onStatus?.invoke("Paired")
-                }
-
-                if (event == "ed.installedApp.get") {
-                    val list = json.optJSONObject("data")?.optJSONArray("data")
-                    val sb = StringBuilder()
-                    if (list != null) {
-                        for (i in 0 until list.length()) {
-                            val a = list.getJSONObject(i)
-                            sb.append(a.optString("name"))
-                                .append(": ")
-                                .append(a.optString("appId"))
-                                .append("\n")
-                        }
-                    }
-                    onApps?.invoke(sb.toString())
-                }
+                handle(text)
             }
 
-            override fun onFailure(
-                webSocket: WebSocket, t: Throwable, response: Response?
-            ) {
-                onStatus?.invoke("Failed: ${t.message}")
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (closedByUser) return
+                if (secure && !opened) {
+                    open(secure = false)
+                } else {
+                    onStatus?.invoke("Failed: ${t.message}")
+                }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                onStatus?.invoke("Disconnected")
+                if (!closedByUser) onStatus?.invoke("Disconnected")
             }
         })
     }
 
-    fun sendKey(key: String) {
-        val msg = JSONObject().apply {
-            put("method", "ms.remote.control")
-            put("params", JSONObject().apply {
-                put("Cmd", "Click")
-                put("DataOfCmd", key)
-                put("Option", "false")
-                put("TypeOfRemote", "SendRemoteKey")
-            })
+    private fun handle(text: String) {
+        try {
+            val json = JSONObject(text)
+            when (json.optString("event")) {
+                "ms.channel.connect" -> {
+                    val t = json.optJSONObject("data")?.optString("token").orEmpty()
+                    if (t.isNotEmpty()) {
+                        token = t
+                        onToken?.invoke(t)
+                    }
+                    onStatus?.invoke("Paired")
+                }
+                "ms.channel.unauthorized" -> onStatus?.invoke("TV denied the connection")
+                "ed.installedApp.get" -> {
+                    val list = json.optJSONObject("data")?.optJSONArray("data")
+                    val found = mutableListOf<TvApp>()
+                    if (list != null) {
+                        for (i in 0 until list.length()) {
+                            val a = list.getJSONObject(i)
+                            val id = a.optString("appId")
+                            if (id.isNotEmpty()) found.add(TvApp(a.optString("name", id), id))
+                        }
+                    }
+                    onApps?.invoke(found.sortedBy { it.name.lowercase() })
+                }
+            }
+        } catch (e: Exception) {
+            // Ignore messages that are not JSON.
         }
-        socket?.send(msg.toString())
+    }
+
+    private fun send(json: JSONObject) {
+        socket?.send(json.toString())
+    }
+
+    private fun remote(params: JSONObject) = JSONObject().apply {
+        put("method", "ms.remote.control")
+        put("params", params)
+    }
+
+    fun sendKey(key: String) {
+        send(remote(JSONObject().apply {
+            put("Cmd", "Click")
+            put("DataOfCmd", key)
+            put("Option", "false")
+            put("TypeOfRemote", "SendRemoteKey")
+        }))
+    }
+
+    fun sendText(text: String) {
+        val encoded = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
+        send(remote(JSONObject().apply {
+            put("Cmd", encoded)
+            put("DataOfCmd", "base64")
+            put("TypeOfRemote", "SendInputString")
+        }))
+    }
+
+    fun moveCursor(dx: Int, dy: Int) {
+        send(remote(JSONObject().apply {
+            put("Cmd", "Move")
+            put("Position", JSONObject().apply {
+                put("x", dx)
+                put("y", dy)
+                put("Time", "0")
+            })
+            put("TypeOfRemote", "ProcessMouseDevice")
+        }))
     }
 
     fun launchApp(appId: String) {
-        val msg = JSONObject().apply {
+        send(JSONObject().apply {
             put("method", "ms.channel.emit")
             put("params", JSONObject().apply {
                 put("event", "ed.apps.launch")
@@ -90,22 +160,21 @@ class SamsungTvClient(private val ip: String) {
                     put("appId", appId)
                 })
             })
-        }
-        socket?.send(msg.toString())
+        })
     }
 
     fun listApps() {
-        val msg = JSONObject().apply {
+        send(JSONObject().apply {
             put("method", "ms.channel.emit")
             put("params", JSONObject().apply {
                 put("event", "ed.installedApp.get")
                 put("to", "host")
             })
-        }
-        socket?.send(msg.toString())
+        })
     }
 
-    fun disconnect() {
+    fun close() {
+        closedByUser = true
         socket?.close(1000, null)
     }
 }

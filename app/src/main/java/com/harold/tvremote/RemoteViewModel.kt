@@ -1,0 +1,172 @@
+package com.harold.tvremote
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import kotlin.concurrent.thread
+
+class RemoteViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val ctx: Application = application
+    private val store = AppStore(application)
+    private var client: SamsungTvClient? = null
+
+    var ip by mutableStateOf(store.ip)
+        private set
+    var status by mutableStateOf("Not connected")
+        private set
+    val apps = mutableStateListOf<TvApp>()
+    var tvApps by mutableStateOf<List<TvApp>>(emptyList())
+        private set
+    var tvAppsMessage by mutableStateOf("")
+        private set
+    var updateInfo by mutableStateOf<UpdateInfo?>(null)
+        private set
+    var updateText by mutableStateOf("")
+        private set
+    var busy by mutableStateOf(false)
+        private set
+
+    val connected: Boolean get() = status == "Paired"
+
+    init {
+        apps.addAll(store.loadApps())
+        if (ip.isNotBlank()) connect()
+        checkUpdate()
+    }
+
+    // ---- connection ----
+
+    fun updateIp(value: String) {
+        ip = value
+        store.ip = value
+    }
+
+    fun connect() {
+        val address = ip.trim()
+        if (address.isEmpty()) {
+            status = "Enter the TV address in Settings"
+            return
+        }
+        client?.close()
+        status = "Connecting..."
+        val c = SamsungTvClient(address, store.tokenFor(address))
+        c.onStatus = { status = it }
+        c.onToken = { store.saveToken(address, it) }
+        c.onApps = { list ->
+            tvApps = list
+            tvAppsMessage = if (list.isEmpty()) "The TV did not return any apps." else ""
+        }
+        client = c
+        c.connect()
+    }
+
+    fun disconnect() {
+        client?.close()
+        client = null
+        status = "Not connected"
+    }
+
+    // ---- remote actions ----
+
+    fun key(code: String) {
+        client?.sendKey(code)
+    }
+
+    fun sendText(text: String) {
+        client?.sendText(text)
+    }
+
+    fun moveCursor(dx: Int, dy: Int) {
+        client?.moveCursor(dx, dy)
+    }
+
+    fun launch(app: TvApp) {
+        client?.launchApp(app.id)
+    }
+
+    // ---- registered apps ----
+
+    fun addApp(name: String, id: String) {
+        val n = name.trim()
+        val i = id.trim()
+        if (n.isEmpty() || i.isEmpty()) return
+        apps.removeAll { it.id == i }
+        apps.add(TvApp(n, i))
+        store.saveApps(apps.toList())
+    }
+
+    fun removeApp(app: TvApp) {
+        apps.remove(app)
+        store.saveApps(apps.toList())
+    }
+
+    fun listAppsOnTv() {
+        val c = client
+        if (c == null) {
+            tvAppsMessage = "Connect to the TV first."
+        } else {
+            tvAppsMessage = "Asking the TV..."
+            c.listApps()
+        }
+    }
+
+    // ---- updates ----
+
+    fun currentVersion(): String = try {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "0"
+    } catch (e: Exception) {
+        "0"
+    }
+
+    fun checkUpdate() {
+        busy = true
+        updateText = "Checking for updates..."
+        thread {
+            try {
+                val info = Updater.fetchLatest()
+                val current = currentVersion()
+                if (info == null) {
+                    updateInfo = null
+                    updateText = "No release found. The repository must be public."
+                } else if (Updater.isNewer(info.version, current)) {
+                    updateInfo = info
+                    updateText = "Version ${info.version} is available. You have $current."
+                } else {
+                    updateInfo = null
+                    updateText = "You are up to date ($current)."
+                }
+            } catch (e: Exception) {
+                updateText = "Could not check: ${e.message}"
+            }
+            busy = false
+        }
+    }
+
+    fun installUpdate() {
+        val info = updateInfo ?: return
+        busy = true
+        updateText = "Downloading ${info.version}..."
+        thread {
+            try {
+                val file = Updater.download(ctx, info.apkUrl)
+                val started = Updater.install(ctx, file)
+                updateText = if (started) {
+                    "Opening the installer..."
+                } else {
+                    "Allow installs from TV Remote in the screen that opened, then tap install again."
+                }
+            } catch (e: Exception) {
+                updateText = "Update failed: ${e.message}"
+            }
+            busy = false
+        }
+    }
+
+    override fun onCleared() {
+        client?.close()
+    }
+}
