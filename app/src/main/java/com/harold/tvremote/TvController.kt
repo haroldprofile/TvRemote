@@ -1,0 +1,33 @@
+package com.harold.tvremote
+
+/** Brand-neutral remote keys. Each controller maps these to its own key names or codes. */
+enum class RemoteKey {
+    UP, DOWN, LEFT, RIGHT, OK, ENTER, BACK, HOME, MENU, POWER, SOURCE,
+    VOL_UP, VOL_DOWN, MUTE, CH_UP, CH_DOWN,
+    PLAY, PAUSE, REWIND, FAST_FORWARD,
+    DIGIT_0, DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4, DIGIT_5, DIGIT_6, DIGIT_7, DIGIT_8, DIGIT_9
+}
+
+/** Result of asking a TV to do something. NotSupported carries a message the UI can show. */
+sealed class SendResult {
+    object Ok : SendResult()
+    data class NotSupported(val message: String) : SendResult()
+}
+
+interface TvController {
+    var onStatus: ((String) -> Unit)?
+    var onApps: ((List<TvApp>) -> Unit)?
+
+    /** Called with a pairing token (Samsung) once the TV hands one out, so it can be saved. */
+    var onToken: ((String) -> Unit)?
+
+    fun connect()
+    fun close()
+    fun sendKey(key: RemoteKey): SendResult
+    fun sendText(text: String): SendResult
+    fun moveCursor(dx: Int, dy: Int): SendResult
+
+    /** [target] is a Samsung app ID, or a package name or link on Google TV. */
+    fun launchApp(target: String): SendResult
+    fun listApps(): SendResult
+}

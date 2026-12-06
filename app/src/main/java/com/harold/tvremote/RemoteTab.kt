@@ -54,41 +54,41 @@ fun RemoteTab(vm: RemoteViewModel) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Key3D("Power", Modifier.weight(1f), base = Danger) { vm.key("KEY_POWER") }
-            Key3D("Home", Modifier.weight(1f)) { vm.key("KEY_HOME") }
-            Key3D("Back", Modifier.weight(1f)) { vm.key("KEY_RETURN") }
+            Key3D("Power", Modifier.weight(1f), base = Danger) { vm.key(RemoteKey.POWER) }
+            Key3D("Home", Modifier.weight(1f)) { vm.key(RemoteKey.HOME) }
+            Key3D("Back", Modifier.weight(1f)) { vm.key(RemoteKey.BACK) }
         }
 
         DPad(vm)
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Rocker("Volume", Modifier.weight(1f), { vm.key("KEY_VOLUP") }, { vm.key("KEY_VOLDOWN") })
+            Rocker("Volume", Modifier.weight(1f), { vm.key(RemoteKey.VOL_UP) }, { vm.key(RemoteKey.VOL_DOWN) })
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Key3D("Mute", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
-                    vm.key("KEY_MUTE")
+                    vm.key(RemoteKey.MUTE)
                 }
                 Key3D("Menu", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
-                    vm.key("KEY_MENU")
+                    vm.key(RemoteKey.MENU)
                 }
                 Key3D("Source", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
-                    vm.key("KEY_SOURCE")
+                    vm.key(RemoteKey.SOURCE)
                 }
             }
-            Rocker("Channel", Modifier.weight(1f), { vm.key("KEY_CHUP") }, { vm.key("KEY_CHDOWN") })
+            Rocker("Channel", Modifier.weight(1f), { vm.key(RemoteKey.CH_UP) }, { vm.key(RemoteKey.CH_DOWN) })
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Key3D("<<", Modifier.weight(1f), faceHeight = 46.dp) { vm.key("KEY_REWIND") }
+            Key3D("<<", Modifier.weight(1f), faceHeight = 46.dp) { vm.key(RemoteKey.REWIND) }
             Key3D("Play", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
-                vm.key("KEY_PLAY")
+                vm.key(RemoteKey.PLAY)
             }
             Key3D("Pause", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
-                vm.key("KEY_PAUSE")
+                vm.key(RemoteKey.PAUSE)
             }
-            Key3D(">>", Modifier.weight(1f), faceHeight = 46.dp) { vm.key("KEY_FF") }
+            Key3D(">>", Modifier.weight(1f), faceHeight = 46.dp) { vm.key(RemoteKey.FAST_FORWARD) }
         }
 
         Text("My apps", color = TextDim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -119,13 +119,13 @@ private fun DPad(vm: RemoteViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(modifier = Modifier.weight(1f))
             Key3D("▲", Modifier.weight(1f), faceHeight = 62.dp, fontSize = 22.sp) {
-                vm.key("KEY_UP")
+                vm.key(RemoteKey.UP)
             }
             Spacer(modifier = Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Key3D("◀", Modifier.weight(1f), faceHeight = 62.dp, fontSize = 22.sp) {
-                vm.key("KEY_LEFT")
+                vm.key(RemoteKey.LEFT)
             }
             Key3D(
                 "OK",
@@ -134,15 +134,15 @@ private fun DPad(vm: RemoteViewModel) {
                 faceHeight = 62.dp,
                 shape = RoundedCornerShape(31.dp),
                 fontSize = 20.sp
-            ) { vm.key("KEY_ENTER") }
+            ) { vm.key(RemoteKey.OK) }
             Key3D("▶", Modifier.weight(1f), faceHeight = 62.dp, fontSize = 22.sp) {
-                vm.key("KEY_RIGHT")
+                vm.key(RemoteKey.RIGHT)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(modifier = Modifier.weight(1f))
             Key3D("▼", Modifier.weight(1f), faceHeight = 62.dp, fontSize = 22.sp) {
-                vm.key("KEY_DOWN")
+                vm.key(RemoteKey.DOWN)
             }
             Spacer(modifier = Modifier.weight(1f))
         }

@@ -14,11 +14,36 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-class SamsungTvClient(private val ip: String, savedToken: String?) {
+class SamsungTvClient(private val ip: String, savedToken: String?) : TvController {
 
-    var onStatus: ((String) -> Unit)? = null
-    var onToken: ((String) -> Unit)? = null
-    var onApps: ((List<TvApp>) -> Unit)? = null
+    override var onStatus: ((String) -> Unit)? = null
+    override var onToken: ((String) -> Unit)? = null
+    override var onApps: ((List<TvApp>) -> Unit)? = null
+
+    companion object {
+        fun samsungKey(key: RemoteKey): String = when (key) {
+            RemoteKey.UP -> "KEY_UP"
+            RemoteKey.DOWN -> "KEY_DOWN"
+            RemoteKey.LEFT -> "KEY_LEFT"
+            RemoteKey.RIGHT -> "KEY_RIGHT"
+            RemoteKey.OK, RemoteKey.ENTER -> "KEY_ENTER"
+            RemoteKey.BACK -> "KEY_RETURN"
+            RemoteKey.HOME -> "KEY_HOME"
+            RemoteKey.MENU -> "KEY_MENU"
+            RemoteKey.POWER -> "KEY_POWER"
+            RemoteKey.SOURCE -> "KEY_SOURCE"
+            RemoteKey.VOL_UP -> "KEY_VOLUP"
+            RemoteKey.VOL_DOWN -> "KEY_VOLDOWN"
+            RemoteKey.MUTE -> "KEY_MUTE"
+            RemoteKey.CH_UP -> "KEY_CHUP"
+            RemoteKey.CH_DOWN -> "KEY_CHDOWN"
+            RemoteKey.PLAY -> "KEY_PLAY"
+            RemoteKey.PAUSE -> "KEY_PAUSE"
+            RemoteKey.REWIND -> "KEY_REWIND"
+            RemoteKey.FAST_FORWARD -> "KEY_FF"
+            else -> "KEY_" + key.name.removePrefix("DIGIT_") // DIGIT_5 -> KEY_5
+        }
+    }
 
     private var token: String? = savedToken
     private var socket: WebSocket? = null
@@ -42,7 +67,7 @@ class SamsungTvClient(private val ip: String, savedToken: String?) {
             .build()
     }
 
-    fun connect() {
+    override fun connect() {
         closedByUser = false
         open(secure = true)
     }
@@ -119,25 +144,27 @@ class SamsungTvClient(private val ip: String, savedToken: String?) {
         put("params", params)
     }
 
-    fun sendKey(key: String) {
+    override fun sendKey(key: RemoteKey): SendResult {
         send(remote(JSONObject().apply {
             put("Cmd", "Click")
-            put("DataOfCmd", key)
+            put("DataOfCmd", samsungKey(key))
             put("Option", "false")
             put("TypeOfRemote", "SendRemoteKey")
         }))
+        return SendResult.Ok
     }
 
-    fun sendText(text: String) {
+    override fun sendText(text: String): SendResult {
         val encoded = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
         send(remote(JSONObject().apply {
             put("Cmd", encoded)
             put("DataOfCmd", "base64")
             put("TypeOfRemote", "SendInputString")
         }))
+        return SendResult.Ok
     }
 
-    fun moveCursor(dx: Int, dy: Int) {
+    override fun moveCursor(dx: Int, dy: Int): SendResult {
         send(remote(JSONObject().apply {
             put("Cmd", "Move")
             put("Position", JSONObject().apply {
@@ -147,9 +174,10 @@ class SamsungTvClient(private val ip: String, savedToken: String?) {
             })
             put("TypeOfRemote", "ProcessMouseDevice")
         }))
+        return SendResult.Ok
     }
 
-    fun launchApp(appId: String) {
+    override fun launchApp(target: String): SendResult {
         send(JSONObject().apply {
             put("method", "ms.channel.emit")
             put("params", JSONObject().apply {
@@ -157,13 +185,14 @@ class SamsungTvClient(private val ip: String, savedToken: String?) {
                 put("to", "host")
                 put("data", JSONObject().apply {
                     put("action_type", "DEEP_LINK")
-                    put("appId", appId)
+                    put("appId", target)
                 })
             })
         })
+        return SendResult.Ok
     }
 
-    fun listApps() {
+    override fun listApps(): SendResult {
         send(JSONObject().apply {
             put("method", "ms.channel.emit")
             put("params", JSONObject().apply {
@@ -171,9 +200,10 @@ class SamsungTvClient(private val ip: String, savedToken: String?) {
                 put("to", "host")
             })
         })
+        return SendResult.Ok
     }
 
-    fun close() {
+    override fun close() {
         closedByUser = true
         socket?.close(1000, null)
     }

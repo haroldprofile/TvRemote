@@ -12,7 +12,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     private val ctx: Application = application
     private val store = AppStore(application)
-    private var client: SamsungTvClient? = null
+    private var client: TvController? = null
 
     var ip by mutableStateOf(store.ip)
         private set
@@ -28,6 +28,10 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     var updateText by mutableStateOf("")
         private set
     var busy by mutableStateOf(false)
+        private set
+
+    /** Shown when the connected TV cannot do what was asked. Cleared by the next action that works. */
+    var notice by mutableStateOf("")
         private set
 
     val connected: Boolean get() = status == "Paired"
@@ -72,21 +76,17 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     // ---- remote actions ----
 
-    fun key(code: String) {
-        client?.sendKey(code)
+    private fun report(result: SendResult?) {
+        notice = (result as? SendResult.NotSupported)?.message ?: ""
     }
 
-    fun sendText(text: String) {
-        client?.sendText(text)
-    }
+    fun key(key: RemoteKey) = report(client?.sendKey(key))
 
-    fun moveCursor(dx: Int, dy: Int) {
-        client?.moveCursor(dx, dy)
-    }
+    fun sendText(text: String) = report(client?.sendText(text))
 
-    fun launch(app: TvApp) {
-        client?.launchApp(app.id)
-    }
+    fun moveCursor(dx: Int, dy: Int) = report(client?.moveCursor(dx, dy))
+
+    fun launch(app: TvApp) = report(client?.launchApp(app.id))
 
     // ---- registered apps ----
 
@@ -109,8 +109,10 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         if (c == null) {
             tvAppsMessage = "Connect to the TV first."
         } else {
-            tvAppsMessage = "Asking the TV..."
-            c.listApps()
+            when (val r = c.listApps()) {
+                is SendResult.NotSupported -> tvAppsMessage = r.message
+                SendResult.Ok -> tvAppsMessage = "Asking the TV..."
+            }
         }
     }
 

@@ -63,8 +63,8 @@ fun TouchpadTab(vm: RemoteViewModel) {
                 .border(1.dp, Color.White.copy(alpha = 0.1f), padShape)
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onTap = { vm.key("KEY_ENTER") },
-                        onLongPress = { vm.key("KEY_RETURN") }
+                        onTap = { vm.key(RemoteKey.OK) },
+                        onLongPress = { vm.key(RemoteKey.BACK) }
                     )
                 }
                 .pointerInput(cursorMode) {
@@ -86,10 +86,10 @@ fun TouchpadTab(vm: RemoteViewModel) {
                             } else {
                                 accX += drag.x
                                 accY += drag.y
-                                while (accX > step) { vm.key("KEY_RIGHT"); accX -= step }
-                                while (accX < -step) { vm.key("KEY_LEFT"); accX += step }
-                                while (accY > step) { vm.key("KEY_DOWN"); accY -= step }
-                                while (accY < -step) { vm.key("KEY_UP"); accY += step }
+                                while (accX > step) { vm.key(RemoteKey.RIGHT); accX -= step }
+                                while (accX < -step) { vm.key(RemoteKey.LEFT); accX += step }
+                                while (accY > step) { vm.key(RemoteKey.DOWN); accY -= step }
+                                while (accY < -step) { vm.key(RemoteKey.UP); accY += step }
                             }
                         }
                     )
@@ -110,13 +110,13 @@ fun TouchpadTab(vm: RemoteViewModel) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Key3D("Vol −", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
-                vm.key("KEY_VOLDOWN")
+                vm.key(RemoteKey.VOL_DOWN)
             }
             Key3D("Mute", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
-                vm.key("KEY_MUTE")
+                vm.key(RemoteKey.MUTE)
             }
             Key3D("Vol +", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
-                vm.key("KEY_VOLUP")
+                vm.key(RemoteKey.VOL_UP)
             }
         }
     }

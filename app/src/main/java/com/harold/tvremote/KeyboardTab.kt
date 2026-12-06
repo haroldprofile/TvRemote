@@ -49,8 +49,8 @@ fun KeyboardTab(vm: RemoteViewModel) {
             Key3D("Clear", Modifier.weight(1f)) { text = "" }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Key3D("Enter", Modifier.weight(1f)) { vm.key("KEY_ENTER") }
-            Key3D("Back", Modifier.weight(1f)) { vm.key("KEY_RETURN") }
+            Key3D("Enter", Modifier.weight(1f)) { vm.key(RemoteKey.ENTER) }
+            Key3D("Back", Modifier.weight(1f)) { vm.key(RemoteKey.BACK) }
         }
 
         Text("Number pad", color = TextDim, fontSize = 14.sp)
@@ -67,7 +67,7 @@ fun KeyboardTab(vm: RemoteViewModel) {
                         Spacer(modifier = Modifier.weight(1f))
                     } else {
                         Key3D(digit, Modifier.weight(1f), faceHeight = 46.dp, fontSize = 20.sp) {
-                            vm.key("KEY_$digit")
+                            vm.key(RemoteKey.valueOf("DIGIT_$digit"))
                         }
                     }
                 }
