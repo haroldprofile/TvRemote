@@ -43,10 +43,10 @@ fun BluetoothSection(vm: RemoteViewModel) {
         refresh++
     }
 
-    SectionCardPublic("Bluetooth keyboard") {
+    SectionCardPublic("Bluetooth keyboard & PC mouse") {
         Text(
-            "The phone pretends to be a Bluetooth keyboard. Bluetooth mode cannot launch apps by ID or list apps, " +
-                "and Power and Source may not work. Wi-Fi stays the main mode.",
+            "Acts as a wireless Bluetooth keyboard and trackpad for Windows PCs, macOS, Linux, and TVs. " +
+                "For TVs, Wi-Fi stays the main mode (Bluetooth cannot launch apps by ID).",
             color = TextDim,
             fontSize = 13.sp
         )
@@ -66,12 +66,12 @@ fun BluetoothSection(vm: RemoteViewModel) {
         Text(vm.status, color = TextDim, fontSize = 13.sp)
     }
 
-    SectionCardPublic("Pair with the TV") {
+    SectionCardPublic("Pair with PC, laptop, or TV") {
         Text(
-            "1. On the TCL Google TV: Settings, Remotes & accessories, Pair accessory.\n" +
+            "1. On Windows/Mac: Bluetooth settings -> Add device (or on TCL TV: Remotes & accessories -> Pair accessory).\n" +
                 "2. Tap Make phone discoverable below.\n" +
-                "3. Choose this phone on the TV and accept the pairing.\n" +
-                "4. Come back, tap Refresh, then Connect next to the TV.",
+                "3. Choose this phone on your PC or TV and accept the pairing.\n" +
+                "4. Come back, tap Refresh, then Connect next to the device.",
             color = TextMain,
             fontSize = 14.sp
         )
@@ -122,10 +122,10 @@ fun BluetoothSection(vm: RemoteViewModel) {
         }
     }
 
-    SectionCardPublic("Mouse (optional)") {
+    SectionCardPublic("PC / Laptop mouse & trackpad") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Add a mouse to the touchpad. Off by default. Connect again after changing it.",
+                "Enable cursor, Left/Right click, and two-finger scroll on the Touchpad tab. On by default. Reconnect after changing.",
                 color = TextDim,
                 fontSize = 13.sp,
                 modifier = Modifier.weight(1f)

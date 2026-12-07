@@ -2,8 +2,8 @@ package com.harold.tvremote
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +25,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
 fun TouchpadTab(vm: RemoteViewModel) {
     var cursorMode by remember { mutableStateOf(true) }
+    val isBluetooth = vm.connectionMode == ConnectionMode.BLUETOOTH
     val padShape = RoundedCornerShape(28.dp)
 
     Column(
@@ -40,7 +42,7 @@ fun TouchpadTab(vm: RemoteViewModel) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Key3D(
-                "Cursor",
+                if (isBluetooth) "PC Mouse / Pad" else "Cursor",
                 Modifier.weight(1f),
                 base = if (cursorMode) Accent else KeyBase,
                 faceHeight = 44.dp,
@@ -61,51 +63,118 @@ fun TouchpadTab(vm: RemoteViewModel) {
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(PanelElevated, Panel)), padShape)
                 .border(1.dp, BorderSubtle, padShape)
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { vm.key(RemoteKey.OK) },
-                        onLongPress = { vm.key(RemoteKey.BACK) }
-                    )
-                }
-                .pointerInput(cursorMode) {
-                    val step = 28.dp.toPx()
-                    var accX = 0f
-                    var accY = 0f
-                    detectDragGestures(
-                        onDragStart = {
-                            accX = 0f
-                            accY = 0f
-                        },
-                        onDrag = { change, drag ->
-                            change.consume()
-                            if (cursorMode) {
-                                vm.moveCursor(
-                                    (drag.x * 1.5f).roundToInt(),
-                                    (drag.y * 1.5f).roundToInt()
-                                )
+                .pointerInput(cursorMode, isBluetooth) {
+                    val keyStep = 28.dp.toPx()
+                    val scrollStep = 18.dp.toPx()
+                    val touchSlop = 6.dp.toPx()
+                    awaitEachGesture {
+                        val firstDown = awaitFirstDown(requireUnconsumed = false)
+                        val downTime = System.currentTimeMillis()
+                        val startPos = firstDown.position
+                        var moved = false
+                        var accX = 0f
+                        var accY = 0f
+                        var scrollAcc = 0f
+                        var maxPointers = 1
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            if (pressed.size > maxPointers) maxPointers = pressed.size
+
+                            if (pressed.size >= 2 && cursorMode && isBluetooth) {
+                                moved = true
+                                val avgDy = pressed.map { it.position.y - it.previousPosition.y }.average().toFloat()
+                                pressed.forEach { it.consume() }
+                                scrollAcc += avgDy
+                                while (scrollAcc > scrollStep) {
+                                    vm.mouseScroll(1)
+                                    scrollAcc -= scrollStep
+                                }
+                                while (scrollAcc < -scrollStep) {
+                                    vm.mouseScroll(-1)
+                                    scrollAcc += scrollStep
+                                }
                             } else {
-                                accX += drag.x
-                                accY += drag.y
-                                while (accX > step) { vm.key(RemoteKey.RIGHT); accX -= step }
-                                while (accX < -step) { vm.key(RemoteKey.LEFT); accX += step }
-                                while (accY > step) { vm.key(RemoteKey.DOWN); accY -= step }
-                                while (accY < -step) { vm.key(RemoteKey.UP); accY += step }
+                                val primary = pressed.first()
+                                val dx = primary.position.x - primary.previousPosition.x
+                                val dy = primary.position.y - primary.previousPosition.y
+                                if (!moved &&
+                                    (abs(primary.position.x - startPos.x) > touchSlop ||
+                                        abs(primary.position.y - startPos.y) > touchSlop)
+                                ) {
+                                    moved = true
+                                }
+                                if (moved && (dx != 0f || dy != 0f)) {
+                                    primary.consume()
+                                    if (cursorMode) {
+                                        val ix = (dx * 1.5f).roundToInt()
+                                        val iy = (dy * 1.5f).roundToInt()
+                                        if (ix != 0 || iy != 0) vm.moveCursor(ix, iy)
+                                    } else {
+                                        accX += dx
+                                        accY += dy
+                                        while (accX > keyStep) { vm.key(RemoteKey.RIGHT); accX -= keyStep }
+                                        while (accX < -keyStep) { vm.key(RemoteKey.LEFT); accX += keyStep }
+                                        while (accY > keyStep) { vm.key(RemoteKey.DOWN); accY -= keyStep }
+                                        while (accY < -keyStep) { vm.key(RemoteKey.UP); accY += keyStep }
+                                    }
+                                }
                             }
                         }
-                    )
+
+                        if (!moved && maxPointers == 1) {
+                            val elapsed = System.currentTimeMillis() - downTime
+                            if (cursorMode && isBluetooth) {
+                                if (elapsed >= 450L) {
+                                    vm.mouseClick(HidKeyMap.MOUSE_RIGHT)
+                                } else {
+                                    vm.mouseClick(HidKeyMap.MOUSE_LEFT)
+                                }
+                            } else {
+                                vm.key(if (elapsed >= 450L) RemoteKey.BACK else RemoteKey.OK)
+                            }
+                        }
+                    }
                 },
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (cursorMode) {
-                    "Slide to move the cursor\nTap for OK, hold for Back"
-                } else {
-                    "Swipe to move the highlight\nTap for OK, hold for Back"
+                text = when {
+                    cursorMode && isBluetooth ->
+                        "1 finger: move cursor · 2 fingers: scroll\nTap: Left click · Hold: Right click"
+                    cursorMode ->
+                        "Slide to move the cursor\nTap for OK, hold for Back"
+                    else ->
+                        "Swipe to move the highlight\nTap for OK, hold for Back"
                 },
                 color = TextDim,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
             )
+        }
+
+        if (cursorMode && isBluetooth) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Key3D("Left click", Modifier.weight(1.2f), faceHeight = 44.dp, fontSize = 13.sp) {
+                    vm.mouseClick(HidKeyMap.MOUSE_LEFT)
+                }
+                Key3D("Middle", Modifier.weight(0.8f), faceHeight = 44.dp, fontSize = 13.sp) {
+                    vm.mouseClick(HidKeyMap.MOUSE_MIDDLE)
+                }
+                Key3D("Right click", Modifier.weight(1.2f), faceHeight = 44.dp, fontSize = 13.sp) {
+                    vm.mouseClick(HidKeyMap.MOUSE_RIGHT)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Key3D("Scroll ▲", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 13.sp) {
+                    vm.mouseScroll(2)
+                }
+                Key3D("Scroll ▼", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 13.sp) {
+                    vm.mouseScroll(-2)
+                }
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -6,9 +6,33 @@ sealed class HidAction {
     data class Consumer(val usage: Int) : HidAction()
 }
 
+/** Special PC / laptop keys and shortcuts sent over Bluetooth HID. */
+enum class PcKey(val label: String) {
+    ESCAPE("Esc"),
+    TAB("Tab"),
+    BACKSPACE("Bksp"),
+    DELETE("Del"),
+    WIN("Win"),
+    SPACE("Space"),
+    CTRL_C("Ctrl+C"),
+    CTRL_V("Ctrl+V"),
+    CTRL_Z("Ctrl+Z"),
+    CTRL_A("Ctrl+A"),
+    ALT_TAB("Alt+Tab"),
+    PAGE_UP("PgUp"),
+    PAGE_DOWN("PgDn")
+}
+
 /** Maps keys and characters to USB HID usages. Pure logic, no Bluetooth calls. */
 object HidKeyMap {
+    const val CTRL = 0x01
     const val SHIFT = 0x02
+    const val ALT = 0x04
+    const val META = 0x08
+
+    const val MOUSE_LEFT = 0x01
+    const val MOUSE_RIGHT = 0x02
+    const val MOUSE_MIDDLE = 0x04
 
     /** Null means Bluetooth has no way to send this key (Source). */
     fun forKey(key: RemoteKey): HidAction? = when (key) {
@@ -36,6 +60,31 @@ object HidKeyMap {
             HidAction.Keyboard(if (d == 0) 0x27 else 0x1E + d - 1)
         }
     }
+
+    /** Maps PC/laptop keys and shortcuts to HID keyboard usages and modifiers. */
+    fun forPcKey(key: PcKey): HidAction.Keyboard = when (key) {
+        PcKey.ESCAPE -> HidAction.Keyboard(0x29)
+        PcKey.TAB -> HidAction.Keyboard(0x2B)
+        PcKey.BACKSPACE -> HidAction.Keyboard(0x2A)
+        PcKey.DELETE -> HidAction.Keyboard(0x4C)
+        PcKey.WIN -> HidAction.Keyboard(0x00, META)
+        PcKey.SPACE -> HidAction.Keyboard(0x2C)
+        PcKey.CTRL_C -> HidAction.Keyboard(0x06, CTRL)
+        PcKey.CTRL_V -> HidAction.Keyboard(0x19, CTRL)
+        PcKey.CTRL_Z -> HidAction.Keyboard(0x1D, CTRL)
+        PcKey.CTRL_A -> HidAction.Keyboard(0x04, CTRL)
+        PcKey.ALT_TAB -> HidAction.Keyboard(0x2B, ALT)
+        PcKey.PAGE_UP -> HidAction.Keyboard(0x4B)
+        PcKey.PAGE_DOWN -> HidAction.Keyboard(0x4E)
+    }
+
+    /** Builds a 4-byte HID mouse report: [buttons, dx, dy, wheel]. */
+    fun mouseReport(buttons: Int, dx: Int, dy: Int, wheel: Int = 0): ByteArray = byteArrayOf(
+        (buttons and 0x07).toByte(),
+        dx.coerceIn(-127, 127).toByte(),
+        dy.coerceIn(-127, 127).toByte(),
+        wheel.coerceIn(-127, 127).toByte()
+    )
 
     /** Consumer Control HID usages for advanced TV shortcuts, or null when unsupported over HID. */
     fun forShortcut(shortcut: TvShortcut): HidAction? = when (shortcut) {

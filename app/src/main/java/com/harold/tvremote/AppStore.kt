@@ -68,7 +68,7 @@ class AppStore(context: Context) {
         }
 
     var btMouse: Boolean
-        get() = prefs.getBoolean("bt_mouse", false)
+        get() = prefs.getBoolean("bt_mouse", true)
         set(value) {
             prefs.edit().putBoolean("bt_mouse", value).apply()
         }

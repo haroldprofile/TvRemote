@@ -179,7 +179,33 @@ class BluetoothHidController(
             )
         }
         notConnected()?.let { return it }
-        report(3, byteArrayOf(0, dx.coerceIn(-127, 127).toByte(), dy.coerceIn(-127, 127).toByte(), 0))
+        report(3, HidKeyMap.mouseReport(0, dx, dy, 0))
+        return SendResult.Ok
+    }
+
+    fun mouseClick(buttonMask: Int): SendResult {
+        if (!withMouse) {
+            return SendResult.NotSupported("The Bluetooth mouse is off. Turn it on in Settings and connect again.")
+        }
+        notConnected()?.let { return it }
+        report(3, HidKeyMap.mouseReport(buttonMask, 0, 0, 0))
+        report(3, HidKeyMap.mouseReport(0, 0, 0, 0))
+        return SendResult.Ok
+    }
+
+    fun mouseScroll(delta: Int): SendResult {
+        if (!withMouse) {
+            return SendResult.NotSupported("The Bluetooth mouse is off. Turn it on in Settings and connect again.")
+        }
+        notConnected()?.let { return it }
+        if (delta == 0) return SendResult.Ok
+        report(3, HidKeyMap.mouseReport(0, 0, 0, delta))
+        return SendResult.Ok
+    }
+
+    fun sendPcKey(key: PcKey): SendResult {
+        notConnected()?.let { return it }
+        tap(HidKeyMap.forPcKey(key))
         return SendResult.Ok
     }
 

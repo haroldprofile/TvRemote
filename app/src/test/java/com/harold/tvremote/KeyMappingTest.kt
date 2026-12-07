@@ -94,4 +94,20 @@ class KeyMappingTest {
         assertNotNull(tv.submitPairingCode("ZZZZZZ"))
         assertNull(tv.submitPairingCode(" 1a2B3c "))
     }
+
+    @Test
+    fun pcKeysAndMouseReportEncodeCleanly() {
+        assertEquals(HidAction.Keyboard(0x29, 0), HidKeyMap.forPcKey(PcKey.ESCAPE))
+        assertEquals(HidAction.Keyboard(0x06, HidKeyMap.CTRL), HidKeyMap.forPcKey(PcKey.CTRL_C))
+        assertEquals(HidAction.Keyboard(0x19, HidKeyMap.CTRL), HidKeyMap.forPcKey(PcKey.CTRL_V))
+        assertEquals(HidAction.Keyboard(0x2B, HidKeyMap.ALT), HidKeyMap.forPcKey(PcKey.ALT_TAB))
+        assertEquals(HidAction.Keyboard(0x00, HidKeyMap.META), HidKeyMap.forPcKey(PcKey.WIN))
+
+        val r = HidKeyMap.mouseReport(HidKeyMap.MOUSE_LEFT or HidKeyMap.MOUSE_RIGHT, 300, -300, 150)
+        assertEquals(4, r.size)
+        assertEquals(0x03.toByte(), r[0])
+        assertEquals(127.toByte(), r[1])
+        assertEquals((-127).toByte(), r[2])
+        assertEquals(127.toByte(), r[3])
+    }
 }

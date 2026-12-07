@@ -497,6 +497,33 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun moveCursor(dx: Int, dy: Int) = report(client?.moveCursor(dx, dy))
 
+    fun mouseClick(buttonMask: Int) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) {
+            notice = "Mouse clicks require Bluetooth mode connected to your PC or TV."
+            return
+        }
+        report(bt.mouseClick(buttonMask))
+    }
+
+    fun mouseScroll(delta: Int) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) {
+            notice = "Trackpad scroll requires Bluetooth mode connected to your PC or TV."
+            return
+        }
+        report(bt.mouseScroll(delta))
+    }
+
+    fun sendPcKey(key: PcKey) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) {
+            notice = "${key.label} requires Bluetooth mode connected to your PC or laptop."
+            return
+        }
+        report(bt.sendPcKey(key))
+    }
+
     fun launch(app: TvApp) = report(client?.launchApp(app.id))
 
     private fun activeIrController(): IrBlasterController? {
