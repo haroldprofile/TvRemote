@@ -69,34 +69,49 @@ class AndroidIrLearningReceiver(
                 return IrCaptureResult.Failed("Could not claim the USB IR dongle interface.")
             }
             val inEndpoint = endpointPair.second
-            // For ElkSmart / Ocrustar dongles, send the 0xFCx4 wake/handshake over Bulk OUT first.
-            if (device.vendorId == ElkSmartUsbProtocol.ELKSMART_VID) {
-                findOutEndpoint(claimedInterface)?.let { outEp ->
-                    val req = ElkSmartUsbProtocol.HANDSHAKE_REQUEST
-                    connection.bulkTransfer(outEp, req, req.size, 250)
+            val isElkSmart = device.vendorId == ElkSmartUsbProtocol.ELKSMART_VID ||
+                device.productName?.lowercase()?.let {
+                    it.contains("elksmart") || it.contains("ocrustar") || it.contains("smart ir blaster")
+                } == true
+            val outEndpoint = if (isElkSmart) findOutEndpoint(claimedInterface) else null
+            if (isElkSmart && outEndpoint != null) {
+                // Full 3-step ElkSmart handshake (FCx4 -> ID -> FAx4), then start learning (FEx4).
+                val bufHs = ByteArray(maxOf(64, inEndpoint.maxPacketSize))
+                repeat(3) {
+                    connection.bulkTransfer(outEndpoint, ElkSmartUsbProtocol.HANDSHAKE_REQUEST, 4, 250)
+                    val r = connection.bulkTransfer(inEndpoint, bufHs, bufHs.size, 250)
+                    if (r >= 4) {
+                        connection.bulkTransfer(outEndpoint, ElkSmartUsbProtocol.HANDSHAKE_ACK, 4, 250)
+                        return@repeat
+                    }
                 }
+                connection.bulkTransfer(outEndpoint, ElkSmartUsbProtocol.LEARN_START, 4, 250)
             }
             val buf = ByteArray(maxOf(64, inEndpoint.maxPacketSize))
             val timings = mutableListOf<Int>()
+            var elkCarry = 0
             val deadline = System.currentTimeMillis() + timeoutMs.coerceAtLeast(500L)
-            while (!cancelled && System.currentTimeMillis() < deadline && timings.size < MAX_CAPTURE_TIMINGS) {
-                val remaining = (deadline - System.currentTimeMillis()).toInt().coerceIn(50, 400)
-                val read = connection.bulkTransfer(inEndpoint, buf, buf.size, remaining)
-                if (read > 1) {
-                    if (device.vendorId == ElkSmartUsbProtocol.ELKSMART_VID) {
-                        if (!ElkSmartUsbProtocol.isHandshakeAck(buf, read)) {
-                            val decoded = ElkSmartUsbProtocol.parseLearnedPulses(buf, read)
-                            for (us in decoded) {
-                                if (timings.size >= MAX_CAPTURE_TIMINGS) break
-                                timings.add(us)
-                            }
+            try {
+                while (!cancelled && System.currentTimeMillis() < deadline && timings.size < MAX_CAPTURE_TIMINGS) {
+                    val remaining = (deadline - System.currentTimeMillis()).toInt().coerceIn(50, 400)
+                    val read = connection.bulkTransfer(inEndpoint, buf, buf.size, remaining)
+                    if (read > 0) {
+                        if (isElkSmart) {
+                            elkCarry = ElkSmartUsbProtocol.decodeLearnedChunk(buf, read, elkCarry, timings)
+                        } else if (read > 1) {
+                            decodeTimingChunk(buf, read, timings)
                         }
-                    } else {
-                        decodeTimingChunk(buf, read, timings)
+                        if (timings.size >= MAX_CAPTURE_TIMINGS) break
+                    } else if (read <= 0 && timings.isNotEmpty()) {
+                        break
                     }
-                    if (timings.size >= MAX_CAPTURE_TIMINGS) break
-                } else if (read <= 0 && timings.isNotEmpty()) {
-                    break
+                }
+            } finally {
+                if (isElkSmart && outEndpoint != null) {
+                    try {
+                        connection.bulkTransfer(outEndpoint, ElkSmartUsbProtocol.LEARN_STOP, 4, 200)
+                    } catch (_: RuntimeException) {
+                    }
                 }
             }
             if (cancelled) {

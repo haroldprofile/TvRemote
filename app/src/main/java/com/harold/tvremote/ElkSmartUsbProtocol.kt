@@ -17,6 +17,22 @@ object ElkSmartUsbProtocol {
         0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte()
     )
 
+    val HANDSHAKE_ACK: ByteArray = byteArrayOf(
+        0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte()
+    )
+
+    val LEARN_START: ByteArray = byteArrayOf(
+        0xFE.toByte(), 0xFE.toByte(), 0xFE.toByte(), 0xFE.toByte()
+    )
+
+    val LEARN_STOP: ByteArray = byteArrayOf(
+        0xFD.toByte(), 0xFD.toByte(), 0xFD.toByte(), 0xFD.toByte()
+    )
+
+    val SERIAL_QUERY: ByteArray = byteArrayOf(
+        0xFB.toByte(), 0xFB.toByte(), 0xFB.toByte(), 0xFB.toByte()
+    )
+
     private val PREAMBLE: ByteArray = byteArrayOf(
         0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()
     )
@@ -187,32 +203,42 @@ object ElkSmartUsbProtocol {
     }
 
     /**
-     * Experimental decoder for raw 16us-tick pulse bursts read from an ElkSmart learning receiver.
-     * Skips 0xFA/0xFC status bytes and converts LEB128 16us tick values back into microseconds.
+     * Decodes a chunk of raw 16us-tick learned bytes from an ElkSmart/Ocrustar dongle.
+     * Each 0xFF byte adds 0xFF0 (4080 us) overflow to [carryIn]; any byte < 0xFF emits
+     * `b * 16 + carry` microseconds and resets carry. Returns remaining carry for the next packet.
      */
-    fun parseLearnedPulses(raw: ByteArray, length: Int = raw.size): IntArray {
+    fun decodeLearnedChunk(
+        raw: ByteArray,
+        length: Int = raw.size,
+        carryIn: Int = 0,
+        out: MutableList<Int>
+    ): Int {
         val limit = length.coerceAtMost(raw.size)
-        val out = mutableListOf<Int>()
         var i = 0
+        // Skip leading 4-byte 0xFC/0xFA status headers if present at the start of a packet.
+        if (limit >= 4 && isHandshakeAck(raw, limit)) {
+            i = 4
+        }
+        var carry = carryIn
         while (i < limit) {
-            val b0 = raw[i].toInt() and 0xFF
-            if (b0 == 0xFA || b0 == 0xFC || b0 == 0xFF) {
-                i++
+            val b = raw[i++].toInt() and 0xFF
+            if (b == 0xFF) {
+                carry += 0xFF0
                 continue
             }
-            var value = 0
-            var shift = 0
-            while (i < limit && shift <= 21) {
-                val b = raw[i++].toInt() and 0xFF
-                value = value or ((b and 0x7F) shl shift)
-                if ((b and 0x80) == 0) break
-                shift += 7
-            }
-            val us = value * TICK_US
-            if (us in 100..120_000) {
+            val us = b * TICK_US + carry
+            carry = 0
+            if (us in 100..150_000) {
                 out.add(us)
             }
         }
+        return carry
+    }
+
+    /** Convenience wrapper for single-chunk learned pulse decoding. */
+    fun parseLearnedPulses(raw: ByteArray, length: Int = raw.size): IntArray {
+        val out = mutableListOf<Int>()
+        decodeLearnedChunk(raw, length, 0, out)
         return out.toIntArray()
     }
 }

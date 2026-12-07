@@ -137,9 +137,9 @@ class UsbIrTransmitter(private val context: Context) : IrTransmitter {
             }
             val ack = performHandshake(connection, endpoints.outEp, endpoints.inEp)
             val note = if (ack) {
-                "Handshake OK (0xFA ack) — ready to transmit"
+                "Handshake OK (FC -> ID -> FA ack) — ready"
             } else {
-                "Connected (no 0xFA ack; will still attempt transmit)"
+                "Connected (no handshake reply; will still attempt transmit)"
             }
             lastErrorMessage = null
             lastHandshakeNote = note
@@ -195,7 +195,7 @@ class UsbIrTransmitter(private val context: Context) : IrTransmitter {
 
             val ack = performHandshake(connection, endpoints.outEp, endpoints.inEp)
             if (ack) {
-                lastHandshakeNote = "USB IR ready (0xFA ack)"
+                lastHandshakeNote = "Handshake OK (FC -> ID -> FA ack) — ready"
             }
 
             for (frame in frames) {
@@ -247,17 +247,35 @@ class UsbIrTransmitter(private val context: Context) : IrTransmitter {
         return null
     }
 
+    /**
+     * Full 3-step ElkSmart handshake:
+     * 1) Host sends FC FC FC FC
+     * 2) Dongle replies with ID/echo bytes (>= 4 bytes)
+     * 3) Host sends FA FA FA FA so the dongle unlocks transmit & learn commands.
+     */
     private fun performHandshake(
         connection: UsbDeviceConnection,
         outEp: UsbEndpoint,
         inEp: UsbEndpoint?
     ): Boolean {
         val req = ElkSmartUsbProtocol.HANDSHAKE_REQUEST
-        val sent = connection.bulkTransfer(outEp, req, req.size, HANDSHAKE_TIMEOUT_MS)
-        if (sent < 0 || inEp == null) return false
-        val buf = ByteArray(maxOf(64, inEp.maxPacketSize))
-        val read = connection.bulkTransfer(inEp, buf, buf.size, HANDSHAKE_TIMEOUT_MS)
-        return read >= 4 && ElkSmartUsbProtocol.isHandshakeAck(buf, read)
+        val ack = ElkSmartUsbProtocol.HANDSHAKE_ACK
+        repeat(3) {
+            val sent = connection.bulkTransfer(outEp, req, req.size, HANDSHAKE_TIMEOUT_MS)
+            if (sent < 0) return false
+            if (inEp != null) {
+                val buf = ByteArray(maxOf(64, inEp.maxPacketSize))
+                val read = connection.bulkTransfer(inEp, buf, buf.size, HANDSHAKE_TIMEOUT_MS)
+                if (read >= 4) {
+                    connection.bulkTransfer(outEp, ack, ack.size, HANDSHAKE_TIMEOUT_MS)
+                    return true
+                }
+            } else {
+                connection.bulkTransfer(outEp, ack, ack.size, HANDSHAKE_TIMEOUT_MS)
+                return true
+            }
+        }
+        return false
     }
 
     private fun releaseQuietly(connection: UsbDeviceConnection?, iface: UsbInterface?) {

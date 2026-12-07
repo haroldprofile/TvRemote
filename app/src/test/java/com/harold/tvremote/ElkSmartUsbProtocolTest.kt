@@ -123,11 +123,34 @@ class ElkSmartUsbProtocolTest {
     }
 
     @Test
-    fun parseLearnedPulsesSkipsStatusAndScalesTicks() {
-        // 0xFA status byte, then 35 (560us), 105 (1680us)
-        val raw = byteArrayOf(0xFA.toByte(), 35, 105, 0xFF.toByte())
+    fun handshakeAndLearnCommandConstants() {
+        assertArrayEquals(byteArrayOf(0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte()), ElkSmartUsbProtocol.HANDSHAKE_REQUEST)
+        assertArrayEquals(byteArrayOf(0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte()), ElkSmartUsbProtocol.HANDSHAKE_ACK)
+        assertArrayEquals(byteArrayOf(0xFE.toByte(), 0xFE.toByte(), 0xFE.toByte(), 0xFE.toByte()), ElkSmartUsbProtocol.LEARN_START)
+        assertArrayEquals(byteArrayOf(0xFD.toByte(), 0xFD.toByte(), 0xFD.toByte(), 0xFD.toByte()), ElkSmartUsbProtocol.LEARN_STOP)
+    }
+
+    @Test
+    fun parseLearnedPulsesDecodes0xFFOverflowCarry() {
+        // 0xFAx4 status header skipped, then 35*16=560us, then 0xFF+0xFF+0x34 = 4080+4080+832 = 8992us
+        val raw = byteArrayOf(
+            0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte(),
+            35,
+            0xFF.toByte(), 0xFF.toByte(), 0x34
+        )
         val parsed = ElkSmartUsbProtocol.parseLearnedPulses(raw)
-        assertArrayEquals(intArrayOf(560, 1680), parsed)
+        assertArrayEquals(intArrayOf(560, 8992), parsed)
+    }
+
+    @Test
+    fun decodeLearnedChunkCarriesOverflowAcrossPackets() {
+        val out = mutableListOf<Int>()
+        val carry1 = ElkSmartUsbProtocol.decodeLearnedChunk(byteArrayOf(0xFF.toByte(), 0xFF.toByte()), 2, 0, out)
+        assertEquals(0xFF0 * 2, carry1)
+        assertTrue(out.isEmpty())
+        val carry2 = ElkSmartUsbProtocol.decodeLearnedChunk(byteArrayOf(0x34), 1, carry1, out)
+        assertEquals(0, carry2)
+        assertArrayEquals(intArrayOf(8992), out.toIntArray())
     }
 
     @Test
