@@ -16,10 +16,29 @@ class AppStore(context: Context) {
             prefs.edit().putString("ip", value).apply()
         }
 
-    var bluetoothMode: Boolean
-        get() = prefs.getBoolean("bt_mode", false)
+    var connectionMode: ConnectionMode
+        get() = resolveConnectionMode(
+            prefs.getString("connection_mode", null),
+            prefs.getBoolean("bt_mode", false)
+        )
         set(value) {
-            prefs.edit().putBoolean("bt_mode", value).apply()
+            prefs.edit()
+                .putString("connection_mode", value.name)
+                .putBoolean("bt_mode", value == ConnectionMode.BLUETOOTH)
+                .apply()
+        }
+
+    var bluetoothMode: Boolean
+        get() = connectionMode == ConnectionMode.BLUETOOTH
+        set(value) {
+            connectionMode = if (value) ConnectionMode.BLUETOOTH else ConnectionMode.WIFI
+        }
+
+    var themeMode: ThemeMode
+        get() = ThemeMode.values().firstOrNull { it.name == prefs.getString("theme_mode", null) }
+            ?: ThemeMode.SYSTEM
+        set(value) {
+            prefs.edit().putString("theme_mode", value.name).apply()
         }
 
     var btAddress: String
@@ -79,15 +98,20 @@ class AppStore(context: Context) {
     }
 
     companion object {
-    fun defaultApps(brand: Brand) = when (brand) {
-        Brand.SAMSUNG -> listOf(
-            TvApp("YouTube", "111299001912"),
-            TvApp("Netflix", "3201907018807")
-        )
-        Brand.TCL_GOOGLE_TV -> listOf(
-            TvApp("YouTube", "com.google.android.youtube.tv"),
-            TvApp("Netflix", "com.netflix.ninja")
-        )
-    }
+        fun resolveConnectionMode(storedMode: String?, legacyBtMode: Boolean): ConnectionMode =
+            ConnectionMode.values().firstOrNull { it.name == storedMode }
+                ?: if (legacyBtMode) ConnectionMode.BLUETOOTH else ConnectionMode.WIFI
+
+        fun defaultApps(brand: Brand): List<TvApp> = when (brand.protocol) {
+            BrandProtocol.SAMSUNG_TIZEN -> listOf(
+                TvApp("YouTube", "111299001912"),
+                TvApp("Netflix", "3201907018807")
+            )
+            BrandProtocol.ANDROID_TV_V2 -> listOf(
+                TvApp("YouTube", "com.google.android.youtube.tv"),
+                TvApp("Netflix", "com.netflix.ninja")
+            )
+            BrandProtocol.IR_ONLY -> emptyList()
+        }
     }
 }

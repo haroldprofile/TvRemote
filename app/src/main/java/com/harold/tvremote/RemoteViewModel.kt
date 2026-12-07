@@ -107,9 +107,13 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         client?.close()
         status = "Connecting..."
         val b = brand
-        val c: TvController = when (b) {
-            Brand.SAMSUNG -> SamsungTvClient(address, store.tokenFor(b, address))
-            Brand.TCL_GOOGLE_TV -> TclGoogleTvClient(address, store.tokenFor(b, address))
+        val c = BrandRegistry.controllerFor(b, address, store.tokenFor(b, address))
+        if (c == null) {
+            client = null
+            showPairing = false
+            status = "IR mode required"
+            notice = "${b.label} uses IR Blaster mode. Switch Connection mode to IR Blaster (or choose Android / Google TV for Android models)."
+            return
         }
         showPairing = false
         c.onStatus = {

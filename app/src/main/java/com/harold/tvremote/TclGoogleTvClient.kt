@@ -13,11 +13,11 @@ import javax.net.ssl.X509TrustManager
 import kotlin.concurrent.thread
 
 /**
- * Google TV / Android TV (TCL) over the Android TV Remote protocol v2: pair once on port 6467
- * with the code shown on the TV, then control on port 6466. [savedIdentity] is the text kept
- * from a finished pairing (see [ClientIdentity.serialize]), or null to pair now.
+ * Google TV / Android TV (TCL, Coocaa, Devant/Skyworth, Philips, Sony, generic) over the Android TV
+ * Remote protocol v2: pair once on port 6467 with the code shown on the TV, then control on port 6466.
+ * [savedIdentity] is the text kept from a finished pairing (see [ClientIdentity.serialize]), or null to pair now.
  */
-class TclGoogleTvClient(private val host: String, savedIdentity: String?) : TvController, PairingCapable {
+class GoogleTvClient(private val host: String, savedIdentity: String?) : TvController, PairingCapable {
 
     override var onStatus: ((String) -> Unit)? = null
     override var onApps: ((List<TvApp>) -> Unit)? = null
@@ -53,7 +53,7 @@ class TclGoogleTvClient(private val host: String, savedIdentity: String?) : TvCo
 
     override fun connect() {
         closed = false
-        thread(name = "tcl-client") {
+        thread(name = "google-tv-client") {
             try {
                 if (saved == null) {
                     onStatus?.invoke("Connecting...")
@@ -193,3 +193,5 @@ class TclGoogleTvClient(private val host: String, savedIdentity: String?) : TvCo
         out = null
     }
 }
+
+typealias TclGoogleTvClient = GoogleTvClient

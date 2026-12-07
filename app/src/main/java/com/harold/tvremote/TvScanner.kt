@@ -18,14 +18,16 @@ class TvScanner(context: Context) {
 
     companion object {
         // Google TV: _androidtvremote2._tcp. Samsung publishes _samsungmsf._tcp. (not verified on a real TV).
-        fun serviceType(brand: Brand) = when (brand) {
-            Brand.SAMSUNG -> "_samsungmsf._tcp."
-            Brand.TCL_GOOGLE_TV -> GoogleTvProtocol.SERVICE_TYPE
-        }
+        fun serviceType(brand: Brand): String? = BrandRegistry.serviceTypeFor(brand)
     }
 
     fun start(brand: Brand, seconds: Long, onFound: (FoundTv) -> Unit, onDone: (String?) -> Unit) {
         stop()
+        val type = serviceType(brand)
+        if (type == null) {
+            onDone("${brand.label} does not support Wi-Fi discovery. Use IR Blaster mode.")
+            return
+        }
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {}
             override fun onServiceLost(info: NsdServiceInfo) {}
@@ -40,7 +42,7 @@ class TvScanner(context: Context) {
         }
         listener = l
         try {
-            nsd.discoverServices(serviceType(brand), NsdManager.PROTOCOL_DNS_SD, l)
+            nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l)
         } catch (e: Exception) {
             onDone("Could not scan: ${e.message}")
             return
