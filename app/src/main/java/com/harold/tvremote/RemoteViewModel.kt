@@ -33,7 +33,11 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var showPairing by mutableStateOf(false)
         private set
-    var bluetoothMode by mutableStateOf(store.bluetoothMode)
+    var connectionMode by mutableStateOf(store.connectionMode)
+        private set
+    val bluetoothMode: Boolean
+        get() = connectionMode == ConnectionMode.BLUETOOTH
+    var themeMode by mutableStateOf(store.themeMode)
         private set
     var btAddress by mutableStateOf(store.btAddress)
         private set
@@ -42,15 +46,31 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     var pairingError by mutableStateOf("")
         private set
 
+    private val irTransmitter: IrTransmitter = AndroidIrTransmitter(application)
+    val hasIrHardware: Boolean
+        get() = irTransmitter.hasEmitter()
+    var irCategory by mutableStateOf(store.irCategory)
+        private set
+    var irProfile by mutableStateOf(resolveIrProfile(store.irCategory, store.irProfileFor(store.irCategory)))
+        private set
+    var acPowerOn by mutableStateOf(false)
+        private set
+    var acTempC by mutableStateOf(AC_TEMP_DEFAULT)
+        private set
+    var acMode by mutableStateOf(AcMode.COOL)
+        private set
+    var acFanSpeed by mutableStateOf(AcFanSpeed.AUTO)
+        private set
+
     /** Shown when the connected TV cannot do what was asked. Cleared by the next action that works. */
     var notice by mutableStateOf("")
         private set
 
-    val connected: Boolean get() = status == "Paired"
+    val connected: Boolean get() = isStatusConnected(status)
 
     init {
         apps.addAll(store.loadApps(brand, ip.trim()))
-        if (if (bluetoothMode) btAddress.isNotBlank() else ip.isNotBlank()) connect()
+        if (shouldAutoConnect(connectionMode, ip, btAddress)) connect()
         checkUpdate()
     }
 
@@ -94,9 +114,16 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun connect() {
-        if (bluetoothMode) {
-            connectBluetooth()
-            return
+        when (connectionMode) {
+            ConnectionMode.BLUETOOTH -> {
+                connectBluetooth()
+                return
+            }
+            ConnectionMode.IR -> {
+                connectIr()
+                return
+            }
+            ConnectionMode.WIFI -> Unit
         }
         notice = ""
         val address = ip.trim()
@@ -130,12 +157,82 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         c.connect()
     }
 
-    fun selectMode(bluetooth: Boolean) {
-        if (bluetooth == bluetoothMode) return
+    fun selectMode(mode: ConnectionMode) {
+        if (mode == connectionMode) return
         disconnect()
-        bluetoothMode = bluetooth
-        store.bluetoothMode = bluetooth
+        connectionMode = mode
+        store.connectionMode = mode
         notice = ""
+        if (mode == ConnectionMode.IR) {
+            connect()
+        }
+    }
+
+    fun selectMode(bluetooth: Boolean) =
+        selectMode(if (bluetooth) ConnectionMode.BLUETOOTH else ConnectionMode.WIFI)
+
+    fun selectThemeMode(mode: ThemeMode) {
+        if (mode == themeMode) return
+        themeMode = mode
+        store.themeMode = mode
+    }
+
+    private fun connectIr() {
+        client?.close()
+        client = null
+        showPairing = false
+        pairingError = ""
+        notice = ""
+        val controller = IrBlasterController(irTransmitter, irProfile)
+        controller.onStatus = { status = it }
+        client = controller
+        controller.connect()
+    }
+
+    private fun resetAcState() {
+        acPowerOn = false
+        acTempC = AC_TEMP_DEFAULT
+        acMode = AcMode.COOL
+        acFanSpeed = AcFanSpeed.AUTO
+    }
+
+    fun selectIrCategory(category: ApplianceCategory) {
+        if (category == irCategory) return
+        irCategory = category
+        store.irCategory = category
+        irProfile = resolveIrProfile(category, store.irProfileFor(category))
+        resetAcState()
+        if (connectionMode == ConnectionMode.IR) {
+            connect()
+        }
+    }
+
+    fun selectIrProfile(profile: IrProfile) {
+        if (profile.category != irCategory) {
+            irCategory = profile.category
+            store.irCategory = profile.category
+        }
+        irProfile = profile
+        store.saveIrProfile(irCategory, profile.id)
+        resetAcState()
+        if (connectionMode == ConnectionMode.IR) {
+            connect()
+        }
+    }
+
+    fun switchToIrForBrand(brand: Brand) {
+        val targetProfile = tvProfileForBrand(brand)
+        irCategory = ApplianceCategory.TV
+        store.irCategory = ApplianceCategory.TV
+        irProfile = targetProfile
+        store.saveIrProfile(ApplianceCategory.TV, targetProfile.id)
+        resetAcState()
+        if (connectionMode != ConnectionMode.IR) {
+            disconnect()
+            connectionMode = ConnectionMode.IR
+            store.connectionMode = ConnectionMode.IR
+        }
+        connect()
     }
 
     fun selectBluetoothDevice(address: String) {
@@ -207,6 +304,59 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun moveCursor(dx: Int, dy: Int) = report(client?.moveCursor(dx, dy))
 
     fun launch(app: TvApp) = report(client?.launchApp(app.id))
+
+    private fun activeIrController(): IrBlasterController? {
+        val current = client as? IrBlasterController
+        if (current != null) return current
+        if (connectionMode == ConnectionMode.IR) {
+            connectIr()
+            return client as? IrBlasterController
+        }
+        return null
+    }
+
+    fun sendIrAction(action: IrAction) {
+        val controller = activeIrController()
+        if (controller == null) {
+            notice = "Switch Connection mode to IR Blaster first."
+            return
+        }
+        report(controller.sendAction(action))
+    }
+
+    private fun sendCurrentAcState(fallbackAction: IrAction) {
+        val controller = activeIrController()
+        if (controller == null) {
+            notice = "Switch Connection mode to IR Blaster first."
+            return
+        }
+        val result = if (irProfile.usesStatefulAc) {
+            controller.sendAcState(acPowerOn, acTempC, acMode, acFanSpeed)
+        } else {
+            controller.sendAction(fallbackAction)
+        }
+        report(result)
+    }
+
+    fun toggleAcPower() {
+        acPowerOn = !acPowerOn
+        sendCurrentAcState(IrAction.AC_POWER_TOGGLE)
+    }
+
+    fun adjustAcTemp(delta: Int) {
+        acTempC = nextAcTemp(acTempC, delta)
+        sendCurrentAcState(if (delta >= 0) IrAction.AC_TEMP_UP else IrAction.AC_TEMP_DOWN)
+    }
+
+    fun cycleAcMode() {
+        acMode = nextAcMode(acMode)
+        sendCurrentAcState(IrAction.AC_MODE)
+    }
+
+    fun cycleAcFanSpeed() {
+        acFanSpeed = nextAcFanSpeed(acFanSpeed)
+        sendCurrentAcState(IrAction.AC_FAN)
+    }
 
     // ---- registered apps ----
 
@@ -291,5 +441,39 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         scanner.stop()
         client?.close()
+    }
+
+    companion object {
+        fun resolveIrProfile(category: ApplianceCategory, savedProfileId: String?): IrProfile =
+            savedProfileId?.let { IrDatabase.findProfile(it) }
+                ?.takeIf { it.category == category }
+                ?: IrDatabase.defaultProfile(category)
+
+        fun tvProfileForBrand(brand: Brand): IrProfile =
+            IrDatabase.profilesFor(ApplianceCategory.TV).firstOrNull {
+                it.id == brand.irBrandId || it.id == "tv_${brand.irBrandId}"
+            } ?: IrDatabase.defaultProfile(ApplianceCategory.TV)
+
+        fun isStatusConnected(status: String): Boolean =
+            status == "Paired" || status == "IR ready"
+
+        fun shouldAutoConnect(mode: ConnectionMode, ip: String, btAddress: String): Boolean = when (mode) {
+            ConnectionMode.WIFI -> ip.isNotBlank()
+            ConnectionMode.BLUETOOTH -> btAddress.isNotBlank()
+            ConnectionMode.IR -> true
+        }
+
+        fun nextAcTemp(current: Int, delta: Int): Int =
+            (current + delta).coerceIn(AC_TEMP_MIN, AC_TEMP_MAX)
+
+        fun nextAcMode(current: AcMode): AcMode {
+            val values = AcMode.values()
+            return values[(current.ordinal + 1) % values.size]
+        }
+
+        fun nextAcFanSpeed(current: AcFanSpeed): AcFanSpeed {
+            val values = AcFanSpeed.values()
+            return values[(current.ordinal + 1) % values.size]
+        }
     }
 }
