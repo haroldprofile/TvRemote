@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ fun Key3D(
     val depth = 6.dp
     val travel by animateDpAsState(if (pressed) depth else 0.dp, label = "keyTravel")
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
 
     val faceTop = lerp(resolvedBase, Color.White, if (isDark) 0.22f else 0.35f)
     val sideColor = lerp(resolvedBase, Color.Black, if (isDark) 0.50f else 0.28f)
@@ -76,6 +78,7 @@ fun Key3D(
                 .border(1.dp, borderColor, shape)
                 .clickable(interactionSource = interaction, indication = null) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    Haptics.vibrateTap(context)
                     onClick()
                 },
             contentAlignment = Alignment.Center

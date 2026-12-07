@@ -57,12 +57,12 @@ object ElkSmartUsbProtocol {
         return byteArrayOf(mangle(b1), mangle(b2), mangle(b3))
     }
 
-    /** Encodes payload length as 2 little-endian mangled bytes. */
+    /** Encodes payload length as 2 big-endian mangled bytes (required by ElkSmart/Ocrustar firmware). */
     fun encodeLength(length: Int): ByteArray {
         val clamped = length.coerceIn(0, 0xFFFF)
         return byteArrayOf(
-            mangle(clamped and 0xFF),
-            mangle((clamped ushr 8) and 0xFF)
+            mangle((clamped ushr 8) and 0xFF),
+            mangle(clamped and 0xFF)
         )
     }
 

@@ -319,19 +319,30 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun testUsbIrPower() {
+    fun testUsbIrPower() = testIrMatcherAction(IrAction.POWER)
+
+    fun testIrMatcherAction(action: IrAction) {
         thread(name = "usb-ir-test") {
             val controller = (client as? IrBlasterController) ?: IrBlasterController(irTransmitter, irProfile)
-            val res = controller.sendAction(IrAction.POWER)
+            val res = controller.sendAction(action)
+            if (res is SendResult.Ok) Haptics.vibrateIrBlast(ctx)
             val diag = hybridIr.usb.diagnostics()
             mainHandler.post {
                 usbIrDiagnostics = diag
                 notice = when (res) {
-                    SendResult.Ok -> "Sent ${irProfile.brand} Power IR signal."
+                    SendResult.Ok -> "Sent ${irProfile.brand} ${action.label} IR signal."
                     is SendResult.NotSupported -> res.message
                 }
             }
         }
+    }
+
+    fun stepIrTemplate(delta: Int) {
+        val list = IrDatabase.profilesFor(irCategory)
+        if (list.isEmpty()) return
+        val currentIdx = list.indexOfFirst { it.id == irProfile.id }.coerceAtLeast(0)
+        val nextIdx = (currentIdx + delta + list.size) % list.size
+        selectIrProfile(list[nextIdx])
     }
 
     private fun connectIr() {
@@ -456,9 +467,31 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         notice = (result as? SendResult.NotSupported)?.message ?: ""
     }
 
-    fun key(key: RemoteKey) = report(client?.sendKey(key))
+    fun key(key: RemoteKey) {
+        val c = client
+        if (c is IrBlasterController) {
+            thread(name = "ir-key") {
+                val res = c.sendKey(key)
+                if (res is SendResult.Ok) Haptics.vibrateIrBlast(ctx)
+                mainHandler.post { report(res) }
+            }
+        } else {
+            report(c?.sendKey(key))
+        }
+    }
 
-    fun sendShortcut(shortcut: TvShortcut) = report(client?.sendShortcut(shortcut))
+    fun sendShortcut(shortcut: TvShortcut) {
+        val c = client
+        if (c is IrBlasterController) {
+            thread(name = "ir-shortcut") {
+                val res = c.sendShortcut(shortcut)
+                if (res is SendResult.Ok) Haptics.vibrateIrBlast(ctx)
+                mainHandler.post { report(res) }
+            }
+        } else {
+            report(c?.sendShortcut(shortcut))
+        }
+    }
 
     fun sendText(text: String) = report(client?.sendText(text))
 
@@ -482,7 +515,11 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             notice = "Switch Connection mode to IR Blaster first."
             return
         }
-        report(controller.sendAction(action))
+        thread(name = "ir-action") {
+            val res = controller.sendAction(action)
+            if (res is SendResult.Ok) Haptics.vibrateIrBlast(ctx)
+            mainHandler.post { report(res) }
+        }
     }
 
     private fun sendCurrentAcState(fallbackAction: IrAction) {

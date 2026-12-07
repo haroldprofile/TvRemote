@@ -1,6 +1,7 @@
 package com.harold.tvremote
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -76,10 +77,20 @@ class MainActivity : ComponentActivity() {
                 val view = LocalView.current
                 val statusBarColor = BgTop.toArgb()
                 val navBarColor = Panel.toArgb()
+                val rotate180 = vm.rotateUi180
                 if (!view.isInEditMode) {
                     SideEffect {
-                        val window = (view.context as? Activity)?.window
-                        if (window != null) {
+                        val activity = view.context as? Activity
+                        if (activity != null) {
+                            val targetOrientation = if (rotate180) {
+                                ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+                            } else {
+                                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            }
+                            if (activity.requestedOrientation != targetOrientation) {
+                                activity.requestedOrientation = targetOrientation
+                            }
+                            val window = activity.window
                             window.statusBarColor = statusBarColor
                             window.navigationBarColor = navBarColor
                             val controller = WindowCompat.getInsetsController(window, view)
@@ -107,13 +118,12 @@ private val tabs = listOf(
 @Composable
 fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    val rotate180 = vm.rotateUi180
-
-    CompositionLocalProvider(LocalRotateUi180 provides rotate180) {
+    // ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT rotates the entire Android window,
+    // keyboard, dialogs, and system bars natively — keep LocalRotateUi180 false to avoid double-flip.
+    CompositionLocalProvider(LocalRotateUi180 provides false) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationZ = if (rotate180) 180f else 0f }
                 .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
         ) {
             Scaffold(

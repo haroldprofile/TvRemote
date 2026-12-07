@@ -379,6 +379,59 @@ private fun IrSections(vm: RemoteViewModel) {
             }
         }
 
+        val categoryProfiles = IrDatabase.profilesFor(vm.irCategory)
+        val templateIdx = categoryProfiles.indexOfFirst { it.id == vm.irProfile.id }.coerceAtLeast(0)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PanelElevated, bannerShape)
+                .border(1.dp, BorderSubtle, bannerShape)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Match remote — Template ${templateIdx + 1} of ${categoryProfiles.size}",
+                color = TextMain,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp
+            )
+            Text(
+                text = "${vm.irProfile.brand} · ${vm.irProfile.description}. Aim at your device and tap Test Power or Vol +. If it does not respond, tap Try next.",
+                color = TextDim,
+                fontSize = 12.sp
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Key3D(
+                    label = "Test Power",
+                    modifier = Modifier.weight(1f),
+                    base = Danger,
+                    faceHeight = 44.dp,
+                    fontSize = 13.sp
+                ) { vm.testIrMatcherAction(IrAction.POWER) }
+                Key3D(
+                    label = "Test Vol +",
+                    modifier = Modifier.weight(1f),
+                    base = Accent,
+                    faceHeight = 44.dp,
+                    fontSize = 13.sp
+                ) { vm.testIrMatcherAction(IrAction.VOL_UP) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Key3D(
+                    label = "Previous",
+                    modifier = Modifier.weight(1f),
+                    faceHeight = 40.dp,
+                    fontSize = 13.sp
+                ) { vm.stepIrTemplate(-1) }
+                Key3D(
+                    label = "No response — try next",
+                    modifier = Modifier.weight(1.4f),
+                    faceHeight = 40.dp,
+                    fontSize = 13.sp
+                ) { vm.stepIrTemplate(1) }
+            }
+        }
+
         Text("Brand / Profile", color = TextMain, fontWeight = FontWeight.SemiBold)
         IrDatabase.profilesFor(vm.irCategory).chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

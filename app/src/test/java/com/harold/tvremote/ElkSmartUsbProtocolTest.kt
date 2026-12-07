@@ -29,10 +29,10 @@ class ElkSmartUsbProtocolTest {
     }
 
     @Test
-    fun encodeLengthProducesLittleEndianMangledBytes() {
+    fun encodeLengthProducesBigEndianMangledBytes() {
         val encoded = ElkSmartUsbProtocol.encodeLength(0x0123)
         assertArrayEquals(
-            byteArrayOf(ElkSmartUsbProtocol.mangle(0x23), ElkSmartUsbProtocol.mangle(0x01)),
+            byteArrayOf(ElkSmartUsbProtocol.mangle(0x01), ElkSmartUsbProtocol.mangle(0x23)),
             encoded
         )
     }
@@ -128,5 +128,12 @@ class ElkSmartUsbProtocolTest {
         val raw = byteArrayOf(0xFA.toByte(), 35, 105, 0xFF.toByte())
         val parsed = ElkSmartUsbProtocol.parseLearnedPulses(raw)
         assertArrayEquals(intArrayOf(560, 1680), parsed)
+    }
+
+    @Test
+    fun tclHasMultipleIrTemplatesForMatcher() {
+        val tclProfiles = IrDatabase.profilesFor(ApplianceCategory.TV).filter { it.id.startsWith("tv_tcl") }
+        assertTrue("Expected at least 4 TCL templates", tclProfiles.size >= 4)
+        assertEquals(tclProfiles.size, tclProfiles.map { it.id }.toSet().size)
     }
 }

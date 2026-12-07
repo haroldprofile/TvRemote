@@ -205,6 +205,11 @@ class UsbIrTransmitter(private val context: Context) : IrTransmitter {
                     return false
                 }
             }
+            // Drain any brief post-transmit completion byte so the next press gets a clean handshake.
+            endpoints.inEp?.let { inEp ->
+                val ackBuf = ByteArray(maxOf(64, inEp.maxPacketSize))
+                connection.bulkTransfer(inEp, ackBuf, ackBuf.size, 120)
+            }
             lastErrorMessage = null
             true
         } catch (e: SecurityException) {
