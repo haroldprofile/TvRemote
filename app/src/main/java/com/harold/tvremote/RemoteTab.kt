@@ -1,6 +1,7 @@
 package com.harold.tvremote
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,10 +32,12 @@ fun RemoteTab(vm: RemoteViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         vm.updateInfo?.let { info ->
+            val bannerShape = RoundedCornerShape(16.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Accent.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                    .background(Accent.copy(alpha = 0.18f), bannerShape)
+                    .border(1.dp, BorderSubtle, bannerShape)
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -44,63 +47,73 @@ fun RemoteTab(vm: RemoteViewModel) {
                     modifier = Modifier.weight(1f)
                 )
                 Key3D(
-                    "Update",
+                    if (vm.busy) "Updating..." else "Update",
                     Modifier.width(110.dp),
                     base = Accent,
                     faceHeight = 40.dp,
                     fontSize = 14.sp
-                ) { vm.installUpdate() }
+                ) { if (!vm.busy) vm.installUpdate() }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Key3D("Power", Modifier.weight(1f), base = Danger) { vm.key(RemoteKey.POWER) }
-            Key3D("Home", Modifier.weight(1f)) { vm.key(RemoteKey.HOME) }
-            Key3D("Back", Modifier.weight(1f)) { vm.key(RemoteKey.BACK) }
+        if (vm.connectionMode == ConnectionMode.IR) {
+            IrHeaderCard(vm)
         }
 
-        DPad(vm)
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Rocker("Volume", Modifier.weight(1f), { vm.key(RemoteKey.VOL_UP) }, { vm.key(RemoteKey.VOL_DOWN) })
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Key3D("Mute", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
-                    vm.key(RemoteKey.MUTE)
-                }
-                Key3D("Menu", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
-                    vm.key(RemoteKey.MENU)
-                }
-                Key3D("Source", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
-                    vm.key(RemoteKey.SOURCE)
-                }
-            }
-            Rocker("Channel", Modifier.weight(1f), { vm.key(RemoteKey.CH_UP) }, { vm.key(RemoteKey.CH_DOWN) })
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Key3D("<<", Modifier.weight(1f), faceHeight = 46.dp) { vm.key(RemoteKey.REWIND) }
-            Key3D("Play", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
-                vm.key(RemoteKey.PLAY)
-            }
-            Key3D("Pause", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
-                vm.key(RemoteKey.PAUSE)
-            }
-            Key3D(">>", Modifier.weight(1f), faceHeight = 46.dp) { vm.key(RemoteKey.FAST_FORWARD) }
-        }
-
-        Text("My apps", color = TextDim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        if (vm.apps.isEmpty()) {
-            Text("No apps yet. Add one in Settings.", color = TextDim, fontSize = 13.sp)
-        }
-        vm.apps.toList().chunked(2).forEach { pair ->
+        if (vm.connectionMode == ConnectionMode.IR && vm.irCategory != ApplianceCategory.TV) {
+            IrAppliancePanel(vm)
+        } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { app ->
-                    Key3D(app.name, Modifier.weight(1f), base = Accent) { vm.launch(app) }
+                Key3D("Power", Modifier.weight(1f), base = Danger) { vm.key(RemoteKey.POWER) }
+                Key3D("Home", Modifier.weight(1f)) { vm.key(RemoteKey.HOME) }
+                Key3D("Back", Modifier.weight(1f)) { vm.key(RemoteKey.BACK) }
+            }
+
+            DPad(vm)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Rocker("Volume", Modifier.weight(1f), { vm.key(RemoteKey.VOL_UP) }, { vm.key(RemoteKey.VOL_DOWN) })
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Key3D("Mute", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
+                        vm.key(RemoteKey.MUTE)
+                    }
+                    Key3D("Menu", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
+                        vm.key(RemoteKey.MENU)
+                    }
+                    Key3D("Source", Modifier.fillMaxWidth(), faceHeight = 46.dp, fontSize = 14.sp) {
+                        vm.key(RemoteKey.SOURCE)
+                    }
                 }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                Rocker("Channel", Modifier.weight(1f), { vm.key(RemoteKey.CH_UP) }, { vm.key(RemoteKey.CH_DOWN) })
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Key3D("<<", Modifier.weight(1f), faceHeight = 46.dp) { vm.key(RemoteKey.REWIND) }
+                Key3D("Play", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
+                    vm.key(RemoteKey.PLAY)
+                }
+                Key3D("Pause", Modifier.weight(1f), faceHeight = 46.dp, fontSize = 14.sp) {
+                    vm.key(RemoteKey.PAUSE)
+                }
+                Key3D(">>", Modifier.weight(1f), faceHeight = 46.dp) { vm.key(RemoteKey.FAST_FORWARD) }
+            }
+
+            if (vm.connectionMode != ConnectionMode.IR) {
+                Text("My apps", color = TextDim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                if (vm.apps.isEmpty()) {
+                    Text("No apps yet. Add one in Settings.", color = TextDim, fontSize = 13.sp)
+                }
+                vm.apps.toList().chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { app ->
+                            Key3D(app.name, Modifier.weight(1f), base = Accent) { vm.launch(app) }
+                        }
+                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -108,11 +121,58 @@ fun RemoteTab(vm: RemoteViewModel) {
 }
 
 @Composable
-private fun DPad(vm: RemoteViewModel) {
+private fun IrHeaderCard(vm: RemoteViewModel) {
+    val cardShape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Panel, RoundedCornerShape(32.dp))
+            .background(Panel, cardShape)
+            .border(1.dp, BorderSubtle, cardShape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${vm.irProfile.brand} · ${vm.irCategory.label}",
+                    color = TextMain,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = vm.irProfile.description,
+                    color = TextDim,
+                    fontSize = 12.sp
+                )
+            }
+        }
+        ApplianceCategory.values().toList().chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { category ->
+                    Key3D(
+                        label = category.label,
+                        modifier = Modifier.weight(1f),
+                        base = if (vm.irCategory == category) Accent else KeyBase,
+                        faceHeight = 36.dp,
+                        fontSize = 12.sp
+                    ) { vm.selectIrCategory(category) }
+                }
+                repeat(3 - row.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DPad(vm: RemoteViewModel) {
+    val dpadShape = RoundedCornerShape(32.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Panel, dpadShape)
+            .border(1.dp, BorderSubtle, dpadShape)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -151,9 +211,11 @@ private fun DPad(vm: RemoteViewModel) {
 
 @Composable
 private fun Rocker(title: String, modifier: Modifier, onUp: () -> Unit, onDown: () -> Unit) {
+    val rockerShape = RoundedCornerShape(24.dp)
     Column(
         modifier = modifier
-            .background(Panel, RoundedCornerShape(24.dp))
+            .background(Panel, rockerShape)
+            .border(1.dp, BorderSubtle, rockerShape)
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)

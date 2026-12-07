@@ -1,15 +1,29 @@
 package com.harold.tvremote
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +36,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -38,23 +56,56 @@ fun SettingsTab(vm: RemoteViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         SectionCard("Connection mode") {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Key3D("Wi-Fi", Modifier.weight(1f), base = if (!vm.bluetoothMode) Accent else KeyBase) {
-                    vm.selectMode(false)
-                }
-                Key3D("Bluetooth", Modifier.weight(1f), base = if (vm.bluetoothMode) Accent else KeyBase) {
-                    vm.selectMode(true)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ConnectionMode.values().forEach { mode ->
+                    Key3D(
+                        label = mode.label,
+                        modifier = Modifier.weight(1f),
+                        base = if (vm.connectionMode == mode) Accent else KeyBase,
+                        faceHeight = 46.dp,
+                        fontSize = 13.sp
+                    ) {
+                        vm.selectMode(mode)
+                    }
                 }
             }
             Text(
-                if (vm.bluetoothMode) "Backup mode for when the phone and TV share no Wi-Fi."
-                else "Wi-Fi is the main mode and supports every feature.",
+                when (vm.connectionMode) {
+                    ConnectionMode.WIFI -> "Wi-Fi is the main mode and supports every feature."
+                    ConnectionMode.BLUETOOTH -> "Backup mode for when the phone and TV share no Wi-Fi."
+                    ConnectionMode.IR -> "Uses the phone's built-in IR emitter for TVs and household appliances."
+                },
                 color = TextDim,
                 fontSize = 13.sp
             )
         }
 
-        if (vm.bluetoothMode) BluetoothSection(vm) else WifiSections(vm)
+        when (vm.connectionMode) {
+            ConnectionMode.WIFI -> WifiSections(vm)
+            ConnectionMode.BLUETOOTH -> BluetoothSection(vm)
+            ConnectionMode.IR -> IrSections(vm)
+        }
+
+        SectionCard("Appearance") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ThemeMode.values().forEach { mode ->
+                    Key3D(
+                        label = mode.label,
+                        modifier = Modifier.weight(1f),
+                        base = if (vm.themeMode == mode) Accent else KeyBase,
+                        faceHeight = 46.dp,
+                        fontSize = 14.sp
+                    ) {
+                        vm.selectThemeMode(mode)
+                    }
+                }
+            }
+            Text(
+                "System follows your device dark or light theme automatically.",
+                color = TextDim,
+                fontSize = 13.sp
+            )
+        }
 
         SectionCard("Updates") {
             Text("Installed version: ${vm.currentVersion()}", color = TextMain)
@@ -63,6 +114,9 @@ fun SettingsTab(vm: RemoteViewModel) {
                 color = TextDim,
                 fontSize = 13.sp
             )
+            AnimatedVisibility(visible = vm.busy) {
+                UpdateProgressIndicator(vm.updateText)
+            }
             Key3D(
                 if (vm.busy) "Please wait..." else "Check for updates",
                 Modifier.fillMaxWidth()
@@ -78,15 +132,97 @@ fun SettingsTab(vm: RemoteViewModel) {
                 }
             }
         }
+
+        SectionCard("About") {
+            Text("TV Remote", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Version ${vm.currentVersion()}", color = TextDim, fontSize = 13.sp)
+            Text(
+                "Developer: Harold Trinidad",
+                color = Accent,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Control Samsung Tizen and Android / Google TVs over Wi-Fi, pair as a Bluetooth HID remote, and operate TVs and home appliances via IR blaster.",
+                color = TextDim,
+                fontSize = 13.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun UpdateProgressIndicator(updateText: String) {
+    val transition = rememberInfiniteTransition(label = "updateProgress")
+    val sweep by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "updateSweep"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "updatePulse"
+    )
+    val trackColor = KeyBase
+    val fillColor = Accent.copy(alpha = pulse)
+    val phaseText = if (updateText.startsWith("Downloading", ignoreCase = true)) {
+        "Downloading update APK..."
+    } else {
+        "Checking GitHub releases..."
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PanelElevated, RoundedCornerShape(14.dp))
+            .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(phaseText, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(50))
+        ) {
+            drawRoundRect(
+                color = trackColor,
+                size = size,
+                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+            )
+            val barWidth = size.width * 0.36f
+            val travelWidth = size.width + barWidth
+            val startX = (sweep * travelWidth) - barWidth
+            drawRoundRect(
+                color = fillColor,
+                topLeft = Offset(startX, 0f),
+                size = Size(barWidth, size.height),
+                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+            )
+        }
     }
 }
 
 @Composable
 private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val cardShape = RoundedCornerShape(24.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Panel, RoundedCornerShape(24.dp))
+            .background(Panel, cardShape)
+            .border(1.dp, BorderSubtle, cardShape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -96,21 +232,98 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
+private fun IrSections(vm: RemoteViewModel) {
+    SectionCard("IR blaster") {
+        val bannerShape = RoundedCornerShape(14.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PanelElevated, bannerShape)
+                .border(1.dp, BorderSubtle, bannerShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .background(if (vm.hasIrHardware) Good else Danger, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (vm.hasIrHardware) {
+                    "IR emitter ready"
+                } else {
+                    "No built-in IR blaster detected on this phone"
+                },
+                color = if (vm.hasIrHardware) Good else Danger,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Text("Appliance category", color = TextMain, fontWeight = FontWeight.SemiBold)
+        ApplianceCategory.values().toList().chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { category ->
+                    Key3D(
+                        label = category.label,
+                        modifier = Modifier.weight(1f),
+                        base = if (vm.irCategory == category) Accent else KeyBase,
+                        faceHeight = 46.dp,
+                        fontSize = 13.sp
+                    ) { vm.selectIrCategory(category) }
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+
+        Text("Brand / Profile", color = TextMain, fontWeight = FontWeight.SemiBold)
+        IrDatabase.profilesFor(vm.irCategory).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { profile ->
+                    Key3D(
+                        label = profile.brand,
+                        modifier = Modifier.weight(1f),
+                        base = if (vm.irProfile.id == profile.id) Accent else KeyBase,
+                        faceHeight = 46.dp,
+                        fontSize = 13.sp
+                    ) { vm.selectIrProfile(profile) }
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+
+        Text(vm.irProfile.description, color = TextDim, fontSize = 13.sp)
+    }
+}
+
+@Composable
 private fun WifiSections(vm: RemoteViewModel) {
     var name by remember { mutableStateOf("") }
     var id by remember { mutableStateOf("") }
-        SectionCard("TV connection") {
-            Text("TV brand", color = TextMain, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Brand.values().forEach { b ->
+    SectionCard("TV connection") {
+        Text("TV brand", color = TextMain, fontWeight = FontWeight.SemiBold)
+        BrandRegistry.allBrands().chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { b ->
                     Key3D(
                         b.label,
                         Modifier.weight(1f),
                         base = if (vm.brand == b) Accent else KeyBase,
-                        fontSize = 14.sp
+                        faceHeight = 46.dp,
+                        fontSize = 13.sp
                     ) { vm.selectBrand(b) }
                 }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
+        }
+
+        if (!vm.brand.supportsWifi) {
+            Text(vm.brand.pairingHint, color = Warn, fontSize = 13.sp)
+            Key3D("Switch to IR Blaster", Modifier.fillMaxWidth(), base = Accent) {
+                vm.switchToIrForBrand(vm.brand)
+            }
+        } else {
             OutlinedTextField(
                 value = vm.ip,
                 onValueChange = { vm.updateIp(it) },
@@ -136,14 +349,11 @@ private fun WifiSections(vm: RemoteViewModel) {
                 Key3D("Disconnect", Modifier.weight(1f)) { vm.disconnect() }
             }
             Text(vm.status, color = TextDim, fontSize = 13.sp)
-            Text(
-                if (vm.brand == Brand.SAMSUNG) "The first time, the TV shows a pop-up. Choose Allow."
-                else "The first time, the TV shows a code. Type it in the box that opens here.",
-                color = TextDim,
-                fontSize = 13.sp
-            )
+            Text(vm.brand.pairingHint, color = TextDim, fontSize = 13.sp)
         }
+    }
 
+    if (vm.brand.supportsWifi) {
         SectionCard("My apps") {
             if (vm.apps.isEmpty()) {
                 Text("No apps registered yet.", color = TextDim, fontSize = 13.sp)
@@ -164,7 +374,7 @@ private fun WifiSections(vm: RemoteViewModel) {
                 }
             }
             Text("Register an app", color = TextMain, fontWeight = FontWeight.SemiBold)
-            if (vm.brand == Brand.TCL_GOOGLE_TV) {
+            if (vm.brand.protocol == BrandProtocol.ANDROID_TV_V2) {
                 Text(
                     "Google TV does not share its app list. Type the package name (com.netflix.ninja) or an app link. Names are not checked against the TV.",
                     color = TextDim,
@@ -192,7 +402,7 @@ private fun WifiSections(vm: RemoteViewModel) {
             }
         }
 
-        if (vm.brand == Brand.SAMSUNG) SectionCard("Apps installed on the TV") {
+        if (vm.brand.protocol == BrandProtocol.SAMSUNG_TIZEN) SectionCard("Apps installed on the TV") {
             Text(
                 "Connect first, then tap Find apps. Tap Add next to an app to put it on the Remote tab. This is the easiest way to get the TizenTube ID.",
                 color = TextDim,
@@ -218,4 +428,5 @@ private fun WifiSections(vm: RemoteViewModel) {
                 }
             }
         }
+    }
 }
