@@ -41,6 +41,12 @@ class AppStore(context: Context) {
             prefs.edit().putString("theme_mode", value.name).apply()
         }
 
+    var autoRotateOnIrDongle: Boolean
+        get() = prefs.getBoolean("auto_rotate_ir_dongle", true)
+        set(value) {
+            prefs.edit().putBoolean("auto_rotate_ir_dongle", value).apply()
+        }
+
     var irCategory: ApplianceCategory
         get() = ApplianceCategory.values().firstOrNull { it.name == prefs.getString("ir_category", null) }
             ?: ApplianceCategory.TV
@@ -109,6 +115,66 @@ class AppStore(context: Context) {
         val array = JSONArray()
         list.forEach { array.put(JSONObject().put("name", it.name).put("id", it.id)) }
         prefs.edit().putString(appsKey(brand, ip), array.toString()).apply()
+    }
+
+    fun loadCustomIrRemotes(): List<CustomIrRemote> {
+        val raw = prefs.getString("custom_ir_remotes", null) ?: return emptyList()
+        return CustomIrCodec.importRemotes(raw).getOrDefault(emptyList())
+    }
+
+    fun saveCustomIrRemotes(remotes: List<CustomIrRemote>) {
+        if (remotes.isEmpty()) {
+            prefs.edit().remove("custom_ir_remotes").apply()
+        } else {
+            prefs.edit().putString("custom_ir_remotes", CustomIrCodec.exportRemotes(remotes)).apply()
+        }
+    }
+
+    var selectedCustomIrRemoteId: String?
+        get() = prefs.getString("selected_custom_ir_remote_id", null)
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) remove("selected_custom_ir_remote_id")
+                else putString("selected_custom_ir_remote_id", value)
+            }.apply()
+        }
+
+    fun loadSavedDevices(): List<SavedDevice> =
+        SavedDeviceCodec.decode(prefs.getString("saved_devices", null))
+
+    fun saveSavedDevices(list: List<SavedDevice>) {
+        if (list.isEmpty()) {
+            prefs.edit().remove("saved_devices").apply()
+        } else {
+            prefs.edit().putString("saved_devices", SavedDeviceCodec.encode(list)).apply()
+        }
+    }
+
+    var selectedSavedDeviceId: String?
+        get() = prefs.getString("selected_saved_device_id", null)
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) remove("selected_saved_device_id")
+                else putString("selected_saved_device_id", value)
+            }.apply()
+        }
+
+    var inAppCardStyle: WidgetStyle
+        get() = WidgetStyle.values().firstOrNull { it.name == prefs.getString("in_app_card_style", null) }
+            ?: WidgetStyle.DARK
+        set(value) {
+            prefs.edit().putString("in_app_card_style", value.name).apply()
+        }
+
+    fun saveWidgetConfig(config: WidgetConfig) {
+        prefs.edit().putString("widget_config_${config.appWidgetId}", WidgetConfigCodec.encode(config)).apply()
+    }
+
+    fun loadWidgetConfig(appWidgetId: Int): WidgetConfig? =
+        WidgetConfigCodec.decode(appWidgetId, prefs.getString("widget_config_$appWidgetId", null))
+
+    fun deleteWidgetConfig(appWidgetId: Int) {
+        prefs.edit().remove("widget_config_$appWidgetId").apply()
     }
 
     companion object {
