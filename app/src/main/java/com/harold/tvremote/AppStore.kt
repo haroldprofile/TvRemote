@@ -41,6 +41,20 @@ class AppStore(context: Context) {
             prefs.edit().putString("theme_mode", value.name).apply()
         }
 
+    var irCategory: ApplianceCategory
+        get() = ApplianceCategory.values().firstOrNull { it.name == prefs.getString("ir_category", null) }
+            ?: ApplianceCategory.TV
+        set(value) {
+            prefs.edit().putString("ir_category", value.name).apply()
+        }
+
+    fun irProfileFor(category: ApplianceCategory): String? =
+        prefs.getString("ir_profile_${category.name}", null)
+
+    fun saveIrProfile(category: ApplianceCategory, profileId: String) {
+        prefs.edit().putString("ir_profile_${category.name}", profileId).apply()
+    }
+
     var btAddress: String
         get() = prefs.getString("bt_address", "") ?: ""
         set(value) {
