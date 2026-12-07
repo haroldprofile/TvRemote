@@ -42,6 +42,8 @@ class ProtoMessage(private val fields: Map<Int, List<Any>>) {
 }
 
 object Proto {
+    const val MAX_FRAME_BYTES = 1_048_576
+
     /** Prefixes a message with its length as a varint, the framing used on both TV ports. */
     fun frame(message: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
@@ -57,16 +59,20 @@ object Proto {
 
     /** Reads one framed message, or null when the stream ended. */
     fun readFrame(input: InputStream): ByteArray? {
-        var size = 0
+        var rawSize = 0L
         var shift = 0
         while (true) {
             val b = input.read()
             if (b < 0) return null
-            size = size or ((b and 0x7F) shl shift)
+            rawSize = rawSize or ((b and 0x7F).toLong() shl shift)
             if (b and 0x80 == 0) break
             shift += 7
             if (shift > 28) throw IllegalStateException("Bad frame length")
         }
+        if (rawSize < 0L || rawSize > MAX_FRAME_BYTES.toLong()) {
+            throw IllegalStateException("Invalid frame length: $rawSize")
+        }
+        val size = rawSize.toInt()
         val data = ByteArray(size)
         var read = 0
         while (read < size) {
@@ -84,10 +90,12 @@ object Proto {
             var result = 0L
             var shift = 0
             while (true) {
+                if (pos >= data.size) throw IllegalStateException("Truncated varint")
                 val b = data[pos++].toInt()
                 result = result or ((b and 0x7F).toLong() shl shift)
                 if (b and 0x80 == 0) return result
                 shift += 7
+                if (shift > 63) throw IllegalStateException("Varint overflow")
             }
         }
         while (pos < data.size) {
@@ -95,11 +103,26 @@ object Proto {
             val value: Any = when (key and 7) {
                 0 -> varint()
                 2 -> {
-                    val len = varint().toInt()
+                    val rawLen = varint()
+                    if (rawLen < 0L || rawLen > Int.MAX_VALUE.toLong()) {
+                        throw IllegalStateException("Corrupt field length: $rawLen")
+                    }
+                    val len = rawLen.toInt()
+                    if (len > data.size - pos) {
+                        throw IllegalStateException("Corrupt field length: $len")
+                    }
                     data.copyOfRange(pos, pos + len).also { pos += len }
                 }
-                1 -> { pos += 8; 0L }
-                5 -> { pos += 4; 0L }
+                1 -> {
+                    if (pos + 8 > data.size) throw IllegalStateException("Truncated 64-bit field")
+                    pos += 8
+                    0L
+                }
+                5 -> {
+                    if (pos + 4 > data.size) throw IllegalStateException("Truncated 32-bit field")
+                    pos += 4
+                    0L
+                }
                 else -> throw IllegalStateException("Unsupported wire type")
             }
             fields.getOrPut(key ushr 3) { mutableListOf() }.add(value)

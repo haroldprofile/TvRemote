@@ -37,6 +37,19 @@ object HidKeyMap {
         }
     }
 
+    /** Consumer Control HID usages for advanced TV shortcuts, or null when unsupported over HID. */
+    fun forShortcut(shortcut: TvShortcut): HidAction? = when (shortcut) {
+        TvShortcut.SETTINGS -> HidAction.Consumer(0x019F)
+        TvShortcut.GUIDE -> HidAction.Consumer(0x008D)
+        TvShortcut.CAPTIONS -> HidAction.Consumer(0x0061)
+        TvShortcut.SLEEP -> HidAction.Consumer(0x0032)
+        TvShortcut.WIFI,
+        TvShortcut.BLUETOOTH,
+        TvShortcut.INFO,
+        TvShortcut.PICTURE_MODE,
+        TvShortcut.AUDIO_OUTPUT -> null
+    }
+
     private const val PUNCTUATION = "-=[]\\;'`,./" // usages 0x2D..0x38 without 0x32 (non-US #)
     private val punctuationUsages = intArrayOf(0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38)
     private const val SHIFTED = "_+{}|:\"~<>?"

@@ -91,22 +91,40 @@ object GoogleTvProtocol {
     const val R_KEY_INJECT = 10
     const val R_IME_KEY_INJECT = 20
     const val R_IME_BATCH_EDIT = 21
+    const val R_IME_SHOW_REQUEST = 22
     const val R_START = 40
+    const val R_SET_VOLUME_LEVEL = 50
+    const val R_SET_PREFERRED_AUDIO_DEVICE = 60
     const val R_APP_LINK_LAUNCH = 90
 
-    private const val FEATURES = 622 // capability flags the reference clients announce
+    // Capability feature flags (RemoteConfigure.code1 / RemoteSetActive.active)
+    const val FEATURE_PING = 1
+    const val FEATURE_KEY = 2
+    const val FEATURE_IME = 4
+    const val FEATURE_VOICE = 8
+    const val FEATURE_POWER = 32
+    const val FEATURE_VOLUME = 64
+    const val FEATURE_APP_LINK = 512
+
+    const val SUPPORTED_FEATURES =
+        FEATURE_PING or FEATURE_KEY or FEATURE_IME or FEATURE_POWER or FEATURE_VOLUME or FEATURE_APP_LINK
+
     private const val DIRECTION_SHORT = 3
 
-    fun remoteConfigure() = ProtoWriter().message(
+    fun negotiateFeatures(serverFeatures: Int): Int =
+        if (serverFeatures == 0) SUPPORTED_FEATURES else ((SUPPORTED_FEATURES and serverFeatures) or FEATURE_PING)
+
+    fun remoteConfigure(features: Int = SUPPORTED_FEATURES) = ProtoWriter().message(
         R_CONFIGURE,
-        ProtoWriter().int(1, FEATURES).message(
+        ProtoWriter().int(1, features).message(
             2,
             ProtoWriter().string(1, "TvRemote").string(2, "Harold").int(3, 1).string(4, "1")
                 .string(5, "com.harold.tvremote").string(6, "1.0.0")
         )
     ).build()
 
-    fun remoteSetActive() = ProtoWriter().message(R_SET_ACTIVE, ProtoWriter().int(1, FEATURES)).build()
+    fun remoteSetActive(features: Int = SUPPORTED_FEATURES) =
+        ProtoWriter().message(R_SET_ACTIVE, ProtoWriter().int(1, features)).build()
 
     fun pingResponse(request: ProtoMessage) =
         ProtoWriter().message(R_PING_RESPONSE, ProtoWriter().int(1, request.long(1))).build()
@@ -116,13 +134,24 @@ object GoogleTvProtocol {
         ProtoWriter().int(1, keyCode).int(2, DIRECTION_SHORT)
     ).build()
 
-    fun appLink(link: String) =
-        ProtoWriter().message(R_APP_LINK_LAUNCH, ProtoWriter().string(1, link)).build()
+    fun appLink(link: String): ByteArray {
+        require(link.isNotBlank()) { "App link cannot be blank" }
+        return ProtoWriter().message(R_APP_LINK_LAUNCH, ProtoWriter().string(1, link)).build()
+    }
 
-    /** A package name becomes a market link, anything with a scheme is sent as is. */
+    /**
+     * Maps known TV package names to verified App Links, passes through explicit URIs and
+     * `intent:` links verbatim, and falls back to `market://launch?id=` for other packages.
+     */
     fun appLinkFor(target: String): String {
         val t = target.trim()
-        return if (t.contains("://")) t else "market://launch?id=$t"
+        if (t.isEmpty()) return ""
+        if (t.contains("://") || t.startsWith("intent:", ignoreCase = true)) return t
+        return when (t) {
+            "com.google.android.youtube.tv" -> "https://www.youtube.com"
+            "com.netflix.ninja" -> "https://www.netflix.com/title"
+            else -> "market://launch?id=$t"
+        }
     }
 
     /** Types [text] into the text field currently focused on the TV. */
@@ -160,5 +189,16 @@ object GoogleTvProtocol {
         RemoteKey.REWIND -> 89
         RemoteKey.FAST_FORWARD -> 90
         else -> 7 + key.name.removePrefix("DIGIT_").toInt() // KEYCODE_0 is 7
+    }
+
+    /** Android KeyEvent codes for advanced TV shortcuts, or null when unsupported on Android TV Remote v2. */
+    fun androidShortcutCode(shortcut: TvShortcut): Int? = when (shortcut) {
+        TvShortcut.SETTINGS -> 176 // KEYCODE_SETTINGS
+        TvShortcut.BLUETOOTH -> 225 // KEYCODE_PAIRING
+        TvShortcut.INFO -> 165 // KEYCODE_INFO
+        TvShortcut.GUIDE -> 172 // KEYCODE_GUIDE
+        TvShortcut.CAPTIONS -> 175 // KEYCODE_CAPTIONS
+        TvShortcut.SLEEP -> 223 // KEYCODE_SLEEP
+        TvShortcut.WIFI, TvShortcut.PICTURE_MODE, TvShortcut.AUDIO_OUTPUT -> null
     }
 }

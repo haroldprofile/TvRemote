@@ -655,4 +655,16 @@ object IrDatabase {
         RemoteKey.DIGIT_8 -> IrAction.DIGIT_8
         RemoteKey.DIGIT_9 -> IrAction.DIGIT_9
     }
+
+    fun toIrAction(shortcut: TvShortcut): IrAction? = when (shortcut) {
+        TvShortcut.SETTINGS -> IrAction.MENU
+        TvShortcut.INFO -> IrAction.INFO
+        TvShortcut.WIFI,
+        TvShortcut.BLUETOOTH,
+        TvShortcut.GUIDE,
+        TvShortcut.CAPTIONS,
+        TvShortcut.SLEEP,
+        TvShortcut.PICTURE_MODE,
+        TvShortcut.AUDIO_OUTPUT -> null
+    }
 }

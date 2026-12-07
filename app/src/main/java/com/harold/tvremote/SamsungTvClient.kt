@@ -24,6 +24,7 @@ class SamsungTvClient(
     override var onStatus: ((String) -> Unit)? = null
     override var onToken: ((String) -> Unit)? = null
     override var onApps: ((List<TvApp>) -> Unit)? = null
+    override var onNotice: ((String) -> Unit)? = null
 
     companion object {
         fun samsungKey(key: RemoteKey): String = when (key) {
@@ -47,6 +48,17 @@ class SamsungTvClient(
             RemoteKey.REWIND -> "KEY_REWIND"
             RemoteKey.FAST_FORWARD -> "KEY_FF"
             else -> "KEY_" + key.name.removePrefix("DIGIT_") // DIGIT_5 -> KEY_5
+        }
+
+        fun samsungShortcutKey(shortcut: TvShortcut): String? = when (shortcut) {
+            TvShortcut.SETTINGS -> "KEY_TOOLS"
+            TvShortcut.INFO -> "KEY_INFO"
+            TvShortcut.GUIDE -> "KEY_GUIDE"
+            TvShortcut.CAPTIONS -> "KEY_CAPTION"
+            TvShortcut.SLEEP -> "KEY_SLEEP"
+            TvShortcut.PICTURE_MODE -> "KEY_PMODE"
+            TvShortcut.AUDIO_OUTPUT -> "KEY_SMODE"
+            TvShortcut.WIFI, TvShortcut.BLUETOOTH -> null
         }
     }
 
@@ -153,6 +165,20 @@ class SamsungTvClient(
         send(remote(JSONObject().apply {
             put("Cmd", "Click")
             put("DataOfCmd", samsungKey(key))
+            put("Option", "false")
+            put("TypeOfRemote", "SendRemoteKey")
+        }))
+        return SendResult.Ok
+    }
+
+    override fun sendShortcut(shortcut: TvShortcut): SendResult {
+        val keyName = samsungShortcutKey(shortcut)
+            ?: return SendResult.NotSupported(
+                "Samsung TV Wi-Fi control cannot open ${shortcut.label} directly. Use Settings or Menu on the TV instead."
+            )
+        send(remote(JSONObject().apply {
+            put("Cmd", "Click")
+            put("DataOfCmd", keyName)
             put("Option", "false")
             put("TypeOfRemote", "SendRemoteKey")
         }))

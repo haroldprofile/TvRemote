@@ -44,6 +44,7 @@ class IrBlasterController(
 
     override var onStatus: ((String) -> Unit)? = null
     override var onApps: ((List<TvApp>) -> Unit)? = null
+    override var onNotice: ((String) -> Unit)? = null
     override var onToken: ((String) -> Unit)? = null
 
     @Volatile
@@ -66,6 +67,20 @@ class IrBlasterController(
 
     override fun sendKey(key: RemoteKey): SendResult =
         sendAction(IrDatabase.toIrAction(key))
+
+    override fun sendShortcut(shortcut: TvShortcut): SendResult {
+        val action = IrDatabase.toIrAction(shortcut)
+            ?: return SendResult.NotSupported(
+                "IR Blaster mode does not have a ${shortcut.label} shortcut. Open Menu and use the D-Pad instead."
+            )
+        if (!hasHardware) {
+            return SendResult.NotSupported("This phone has no built-in IR blaster.")
+        }
+        if (profile.actions[action] == null) {
+            return SendResult.NotSupported("${shortcut.label} is not available for ${profile.brand} IR.")
+        }
+        return sendAction(action)
+    }
 
     fun sendAction(action: IrAction): SendResult {
         if (!hasHardware) {
@@ -105,6 +120,27 @@ class IrBlasterController(
         val signal = IrProtocol.buildAcStateSignal(profile.id, powerOn, tempC, mode, fanSpeed)
         val transmitted = try {
             transmitter.transmit(signal.frequencyHz, signal.pattern)
+        } catch (_: RuntimeException) {
+            false
+        }
+        return if (transmitted) {
+            SendResult.Ok
+        } else {
+            SendResult.NotSupported("IR transmission failed.")
+        }
+    }
+
+    fun sendCustomSignal(signal: IrSignal): SendResult {
+        if (!hasHardware) {
+            return SendResult.NotSupported("This phone has no built-in IR blaster.")
+        }
+        val encoded = try {
+            IrProtocol.encode(IrFrameSpec.Raw(signal.frequencyHz, signal.pattern))
+        } catch (e: IllegalArgumentException) {
+            return SendResult.NotSupported(e.message ?: "Invalid IR signal.")
+        }
+        val transmitted = try {
+            transmitter.transmit(encoded.frequencyHz, encoded.pattern)
         } catch (_: RuntimeException) {
             false
         }

@@ -53,8 +53,64 @@ class GoogleTvProtocolTest {
 
     @Test
     fun appTargets() {
-        assertEquals("market://launch?id=com.netflix.ninja", GoogleTvProtocol.appLinkFor("com.netflix.ninja"))
+        assertEquals("https://www.youtube.com", GoogleTvProtocol.appLinkFor("com.google.android.youtube.tv"))
+        assertEquals("https://www.netflix.com/title", GoogleTvProtocol.appLinkFor("com.netflix.ninja"))
+        assertEquals(
+            "market://launch?id=io.gh.reisxd.tizentube.cobalt",
+            GoogleTvProtocol.appLinkFor("io.gh.reisxd.tizentube.cobalt")
+        )
         assertEquals("https://www.youtube.com/", GoogleTvProtocol.appLinkFor(" https://www.youtube.com/ "))
+        assertEquals(
+            "intent://launch#Intent;package=io.gh.reisxd.tizentube.cobalt;end",
+            GoogleTvProtocol.appLinkFor("  intent://launch#Intent;package=io.gh.reisxd.tizentube.cobalt;end  ")
+        )
+        assertEquals("INTENT://foo", GoogleTvProtocol.appLinkFor("INTENT://foo"))
+        assertEquals("", GoogleTvProtocol.appLinkFor("   "))
+    }
+
+    @Test
+    fun supportedFeaturesAndNegotiation() {
+        assertEquals(615, GoogleTvProtocol.SUPPORTED_FEATURES)
+        assertTrue((GoogleTvProtocol.SUPPORTED_FEATURES and GoogleTvProtocol.FEATURE_PING) != 0)
+        assertTrue((GoogleTvProtocol.SUPPORTED_FEATURES and GoogleTvProtocol.FEATURE_APP_LINK) != 0)
+        assertEquals(0, GoogleTvProtocol.SUPPORTED_FEATURES and GoogleTvProtocol.FEATURE_VOICE)
+
+        assertEquals(GoogleTvProtocol.SUPPORTED_FEATURES, GoogleTvProtocol.negotiateFeatures(0))
+        // Server announces VOICE + KEY + APP_LINK without PING -> client drops VOICE and keeps PING.
+        val negotiated = GoogleTvProtocol.negotiateFeatures(
+            GoogleTvProtocol.FEATURE_KEY or GoogleTvProtocol.FEATURE_VOICE or GoogleTvProtocol.FEATURE_APP_LINK
+        )
+        assertEquals(
+            GoogleTvProtocol.FEATURE_PING or GoogleTvProtocol.FEATURE_KEY or GoogleTvProtocol.FEATURE_APP_LINK,
+            negotiated
+        )
+    }
+
+    @Test
+    fun appLinkEncodesField90AndNestedField1() {
+        val bytes = GoogleTvProtocol.appLink("https://www.youtube.com")
+        // Field 90, wire type 2 -> (90 shl 3) or 2 = 722 -> varint bytes 0xD2 0x05
+        assertEquals(0xD2.toByte(), bytes[0])
+        assertEquals(0x05.toByte(), bytes[1])
+        val parsed = Proto.parse(bytes)
+        assertEquals("https://www.youtube.com", parsed.message(GoogleTvProtocol.R_APP_LINK_LAUNCH)?.string(1))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun appLinkRejectsBlank() {
+        GoogleTvProtocol.appLink("   ")
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun protoParseRejectsOutOfBoundsLength() {
+        // Field 1 wire type 2 (0x0A), length 50 (0x32), only 2 payload bytes follow.
+        Proto.parse(byteArrayOf(0x0A, 0x32, 0x01, 0x02))
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun protoParseRejectsNegativeLength() {
+        // Field 1 wire type 2 (0x0A), 32-bit negative length varint (-1 in int32: 0xFF 0xFF 0xFF 0xFF 0x0F).
+        Proto.parse(byteArrayOf(0x0A, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x0F))
     }
 
     private fun rsa() = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }

@@ -58,6 +58,7 @@ class BluetoothHidController(
 
     override var onStatus: ((String) -> Unit)? = null
     override var onApps: ((List<TvApp>) -> Unit)? = null
+    override var onNotice: ((String) -> Unit)? = null
     override var onToken: ((String) -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
@@ -147,6 +148,16 @@ class BluetoothHidController(
         notConnected()?.let { return it }
         val action = HidKeyMap.forKey(key)
             ?: return SendResult.NotSupported("Bluetooth cannot send ${key.name.lowercase().replaceFirstChar { it.uppercase() }}.")
+        tap(action)
+        return SendResult.Ok
+    }
+
+    override fun sendShortcut(shortcut: TvShortcut): SendResult {
+        notConnected()?.let { return it }
+        val action = HidKeyMap.forShortcut(shortcut)
+            ?: return SendResult.NotSupported(
+                "Bluetooth HID mode cannot send ${shortcut.label}. Use Wi-Fi mode or open TV Settings instead."
+            )
         tap(action)
         return SendResult.Ok
     }
