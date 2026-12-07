@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -105,6 +106,28 @@ fun SettingsTab(vm: RemoteViewModel) {
                 color = TextDim,
                 fontSize = 13.sp
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        "Auto-rotate 180° for IR dongle",
+                        color = TextMain,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Flips the app upside down when a USB OTG or audio-jack IR blaster is plugged in.",
+                        color = TextDim,
+                        fontSize = 12.sp
+                    )
+                }
+                Switch(
+                    checked = vm.autoRotateOnIrDongle,
+                    onCheckedChange = { vm.setAutoRotateOnIrDongle(it) }
+                )
+            }
         }
 
         SectionCard("Updates") {
@@ -233,6 +256,20 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 
 @Composable
 private fun IrSections(vm: RemoteViewModel) {
+    var showBuilder by remember { mutableStateOf(false) }
+    var editingCustomRemote by remember { mutableStateOf<CustomIrRemote?>(null) }
+
+    if (showBuilder) {
+        IrReplicateDialog(
+            vm = vm,
+            onDismiss = {
+                showBuilder = false
+                editingCustomRemote = null
+            },
+            initialRemote = editingCustomRemote
+        )
+    }
+
     SectionCard("IR blaster") {
         val bannerShape = RoundedCornerShape(14.dp)
         Row(
@@ -258,6 +295,38 @@ private fun IrSections(vm: RemoteViewModel) {
                 color = if (vm.hasIrHardware) Good else Danger,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        val dongle = vm.irDongleState
+        val dongleKindLabel = when (dongle.kind) {
+            IrDongleKind.USB_OTG -> "USB OTG"
+            IrDongleKind.AUDIO_JACK -> "Audio jack"
+            IrDongleKind.NONE -> ""
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PanelElevated, bannerShape)
+                .border(1.dp, BorderSubtle, bannerShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .background(if (dongle.attached) Accent else TextDim, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (dongle.attached) {
+                    "$dongleKindLabel IR dongle: ${dongle.deviceName}"
+                } else {
+                    "No external IR dongle detected"
+                },
+                color = if (dongle.attached) TextMain else TextDim,
+                fontSize = 13.sp,
+                fontWeight = if (dongle.attached) FontWeight.SemiBold else FontWeight.Normal
             )
         }
 
@@ -294,6 +363,74 @@ private fun IrSections(vm: RemoteViewModel) {
         }
 
         Text(vm.irProfile.description, color = TextDim, fontSize = 13.sp)
+    }
+
+    SectionCard("Custom & Replicated IR") {
+        Text(
+            "Build custom IR remotes, capture signals from compatible USB learning dongles, or import/export JSON definitions.",
+            color = TextDim,
+            fontSize = 13.sp
+        )
+        Key3D("Open IR Builder / Replicator", Modifier.fillMaxWidth(), base = Accent) {
+            editingCustomRemote = null
+            showBuilder = true
+        }
+        if (vm.customIrRemotes.isEmpty()) {
+            Text("No custom IR remotes saved yet.", color = TextDim, fontSize = 13.sp)
+        } else {
+            vm.customIrRemotes.toList().forEach { remote ->
+                val selected = vm.selectedCustomIrRemoteId == remote.id
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(PanelElevated, RoundedCornerShape(14.dp))
+                        .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(remote.name, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(
+                            "${remote.applianceType} · ${remote.buttons.size} buttons · ${remote.columns} cols",
+                            color = TextDim,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Key3D(
+                        label = if (selected) "Active" else "Use",
+                        modifier = Modifier.width(68.dp),
+                        base = if (selected) Accent else KeyBase,
+                        faceHeight = 36.dp,
+                        fontSize = 12.sp
+                    ) {
+                        vm.selectCustomIrRemote(if (selected) null else remote.id)
+                        if (!selected && vm.connectionMode != ConnectionMode.IR) {
+                            vm.selectMode(ConnectionMode.IR)
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Key3D(
+                        label = "Edit",
+                        modifier = Modifier.width(62.dp),
+                        faceHeight = 36.dp,
+                        fontSize = 12.sp
+                    ) {
+                        editingCustomRemote = remote
+                        showBuilder = true
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Key3D(
+                        label = "Del",
+                        modifier = Modifier.width(56.dp),
+                        base = Danger,
+                        faceHeight = 36.dp,
+                        fontSize = 12.sp
+                    ) {
+                        vm.deleteCustomIrRemote(remote.id)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package com.harold.tvremote
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +66,10 @@ fun RemoteTab(vm: RemoteViewModel) {
             IrHeaderCard(vm)
         }
 
-        if (vm.connectionMode == ConnectionMode.IR && vm.irCategory != ApplianceCategory.TV) {
+        val activeCustomRemote = if (vm.connectionMode == ConnectionMode.IR) vm.selectedCustomIrRemote else null
+        if (activeCustomRemote != null) {
+            CustomIrRemoteGrid(vm, activeCustomRemote)
+        } else if (vm.connectionMode == ConnectionMode.IR && vm.irCategory != ApplianceCategory.TV) {
             IrAppliancePanel(vm)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,6 +110,8 @@ fun RemoteTab(vm: RemoteViewModel) {
                 Key3D(">>", Modifier.weight(1f), faceHeight = 46.dp) { vm.key(RemoteKey.FAST_FORWARD) }
             }
 
+            AdvancedControlsCard(vm)
+
             if (vm.connectionMode != ConnectionMode.IR) {
                 Text("My apps", color = TextDim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (vm.apps.isEmpty()) {
@@ -122,6 +133,17 @@ fun RemoteTab(vm: RemoteViewModel) {
 
 @Composable
 private fun IrHeaderCard(vm: RemoteViewModel) {
+    var showBuilder by remember { mutableStateOf(false) }
+    val activeCustom = vm.selectedCustomIrRemote
+
+    if (showBuilder) {
+        IrReplicateDialog(
+            vm = vm,
+            onDismiss = { showBuilder = false },
+            initialRemote = activeCustom
+        )
+    }
+
     val cardShape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
@@ -134,31 +156,90 @@ private fun IrHeaderCard(vm: RemoteViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${vm.irProfile.brand} · ${vm.irCategory.label}",
+                    text = if (activeCustom != null) {
+                        "${activeCustom.name} · Custom IR"
+                    } else {
+                        "${vm.irProfile.brand} · ${vm.irCategory.label}"
+                    },
                     color = TextMain,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = vm.irProfile.description,
+                    text = if (activeCustom != null) {
+                        "${activeCustom.applianceType} · ${activeCustom.buttons.size} custom buttons"
+                    } else {
+                        vm.irProfile.description
+                    },
                     color = TextDim,
                     fontSize = 12.sp
                 )
             }
+            Key3D(
+                label = "Replicate IR",
+                modifier = Modifier.width(104.dp),
+                base = Accent,
+                faceHeight = 36.dp,
+                fontSize = 12.sp
+            ) { showBuilder = true }
         }
-        ApplianceCategory.values().toList().chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { category ->
-                    Key3D(
-                        label = category.label,
-                        modifier = Modifier.weight(1f),
-                        base = if (vm.irCategory == category) Accent else KeyBase,
-                        faceHeight = 36.dp,
-                        fontSize = 12.sp
-                    ) { vm.selectIrCategory(category) }
+        if (activeCustom != null) {
+            Key3D(
+                label = "Switch back to standard IR profiles",
+                modifier = Modifier.fillMaxWidth(),
+                faceHeight = 36.dp,
+                fontSize = 12.sp
+            ) { vm.selectCustomIrRemote(null) }
+        } else {
+            ApplianceCategory.values().toList().chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { category ->
+                        Key3D(
+                            label = category.label,
+                            modifier = Modifier.weight(1f),
+                            base = if (vm.irCategory == category) Accent else KeyBase,
+                            faceHeight = 36.dp,
+                            fontSize = 12.sp
+                        ) { vm.selectIrCategory(category) }
+                    }
+                    repeat(3 - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
-                repeat(3 - row.size) {
-                    Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomIrRemoteGrid(vm: RemoteViewModel, remote: CustomIrRemote) {
+    val cols = remote.columns.coerceIn(1, 4)
+    val cardShape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Panel, cardShape)
+            .border(1.dp, BorderSubtle, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (remote.buttons.isEmpty()) {
+            Text("No buttons configured yet. Tap Replicate IR to add buttons.", color = TextDim, fontSize = 13.sp)
+        } else {
+            remote.buttons.chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { button ->
+                        Key3D(
+                            label = button.label,
+                            modifier = Modifier.weight(1f),
+                            base = if (button.role == CustomIrButtonRole.POWER) Danger else KeyBase,
+                            faceHeight = 50.dp,
+                            fontSize = 13.sp
+                        ) { vm.sendCustomIrButton(button) }
+                    }
+                    repeat(cols - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -223,5 +304,48 @@ private fun Rocker(title: String, modifier: Modifier, onUp: () -> Unit, onDown: 
         Key3D("+", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp, onClick = onUp)
         Text(title, color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Key3D("−", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp, onClick = onDown)
+    }
+}
+
+@Composable
+private fun AdvancedControlsCard(vm: RemoteViewModel) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    SectionCardPublic("Advanced controls") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Settings, Wi-Fi, Bluetooth, Info, Guide, Captions & more",
+                color = TextDim,
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (expanded) "Hide" else "Show",
+                color = Accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        if (expanded) {
+            TvShortcut.values().toList().chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { shortcut ->
+                        Key3D(
+                            label = shortcut.label,
+                            modifier = Modifier.weight(1f),
+                            faceHeight = 42.dp,
+                            fontSize = 12.sp
+                        ) { vm.sendShortcut(shortcut) }
+                    }
+                    repeat(3 - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }

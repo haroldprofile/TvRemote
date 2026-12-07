@@ -1,16 +1,20 @@
 package com.harold.tvremote
 
 import android.app.Application
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 class RemoteViewModel(application: Application) : AndroidViewModel(application) {
 
     private val ctx: Application = application
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val store = AppStore(application)
     private var client: TvController? = null
 
@@ -62,6 +66,50 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     var acFanSpeed by mutableStateOf(AcFanSpeed.AUTO)
         private set
 
+    var irDongleState by mutableStateOf(IrDongleState())
+        private set
+    private val _autoRotateOnIrDongle = mutableStateOf(store.autoRotateOnIrDongle)
+    val autoRotateOnIrDongle: Boolean
+        get() = _autoRotateOnIrDongle.value
+    val rotateUi180: Boolean
+        get() = shouldRotate180(irDongleState.attached, autoRotateOnIrDongle)
+
+    private val dongleMonitor = AndroidIrDongleMonitor(application) { state ->
+        onIrDongleStateChanged(state)
+    }
+
+    val customIrRemotes = mutableStateListOf<CustomIrRemote>()
+    var selectedCustomIrRemoteId by mutableStateOf(store.selectedCustomIrRemoteId)
+        private set
+    val selectedCustomIrRemote: CustomIrRemote?
+        get() = selectedCustomIrRemoteId?.let { id -> customIrRemotes.firstOrNull { it.id == id } }
+
+    var captureBusy by mutableStateOf(false)
+        private set
+    var captureStatus by mutableStateOf("")
+        private set
+    var lastCapturedSignal by mutableStateOf<IrSignal?>(null)
+        private set
+
+    private val captureGeneration = AtomicLong(0L)
+    private val learningReceiver: IrLearningReceiver =
+        AndroidIrLearningReceiver(application) { irDongleState }
+
+    val irLearningSupported: Boolean
+        get() = learningReceiver.isLearningSupported()
+    val irLearningCapabilityMessage: String
+        get() = learningReceiver.capabilityMessage()
+
+    val savedDevices = mutableStateListOf<SavedDevice>()
+    var activeSavedDeviceId by mutableStateOf(store.selectedSavedDeviceId)
+        private set
+    val activeSavedDevice: SavedDevice?
+        get() = activeSavedDeviceId?.let { id -> savedDevices.firstOrNull { it.id == id } }
+
+    private val _inAppCardStyle = mutableStateOf(store.inAppCardStyle)
+    val inAppCardStyle: WidgetStyle
+        get() = _inAppCardStyle.value
+
     /** Shown when the connected TV cannot do what was asked. Cleared by the next action that works. */
     var notice by mutableStateOf("")
         private set
@@ -70,6 +118,17 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         apps.addAll(store.loadApps(brand, ip.trim()))
+        customIrRemotes.addAll(store.loadCustomIrRemotes())
+        if (selectedCustomIrRemoteId != null && customIrRemotes.none { it.id == selectedCustomIrRemoteId }) {
+            selectedCustomIrRemoteId = null
+            store.selectedCustomIrRemoteId = null
+        }
+        savedDevices.addAll(store.loadSavedDevices())
+        if (activeSavedDeviceId != null && savedDevices.none { it.id == activeSavedDeviceId }) {
+            activeSavedDeviceId = null
+            store.selectedSavedDeviceId = null
+        }
+        dongleMonitor.start()
         if (shouldAutoConnect(connectionMode, ip, btAddress)) connect()
         checkUpdate()
     }
@@ -153,8 +212,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         showPairing = false
         c.onStatus = {
             status = it
-            if (it == "Paired") showPairing = false
+            if (it == "Paired") {
+                showPairing = false
+                mainHandler.post { autoSavePairedWifiDevice(b, address) }
+            }
         }
+        c.onNotice = { notice = it }
         c.onToken = { store.saveToken(b, address, it) }
         (c as? PairingCapable)?.onPairingNeeded = { showPairing = true }
         c.onApps = { list ->
@@ -185,6 +248,16 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         store.themeMode = mode
     }
 
+    fun setAutoRotateOnIrDongle(enabled: Boolean) {
+        if (enabled == _autoRotateOnIrDongle.value) return
+        _autoRotateOnIrDongle.value = enabled
+        store.autoRotateOnIrDongle = enabled
+    }
+
+    fun onIrDongleStateChanged(state: IrDongleState) {
+        irDongleState = state
+    }
+
     private fun connectIr() {
         client?.close()
         client = null
@@ -193,6 +266,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         notice = ""
         val controller = IrBlasterController(irTransmitter, irProfile)
         controller.onStatus = { status = it }
+        controller.onNotice = { notice = it }
         client = controller
         controller.connect()
     }
@@ -269,6 +343,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         notice = "Bluetooth mode cannot launch or list apps, and Power or Source may not work."
         val c = BluetoothHidController(ctx, btAddress, btMouse)
         c.onStatus = { status = it }
+        c.onNotice = { notice = it }
         client = c
         c.connect()
     }
@@ -306,6 +381,8 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun key(key: RemoteKey) = report(client?.sendKey(key))
+
+    fun sendShortcut(shortcut: TvShortcut) = report(client?.sendShortcut(shortcut))
 
     fun sendText(text: String) = report(client?.sendText(text))
 
@@ -364,6 +441,324 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun cycleAcFanSpeed() {
         acFanSpeed = nextAcFanSpeed(acFanSpeed)
         sendCurrentAcState(IrAction.AC_FAN)
+    }
+
+    // ---- saved devices (My Device panel) ----
+
+    private fun autoSavePairedWifiDevice(targetBrand: Brand, address: String) {
+        if (!targetBrand.supportsWifi || address.isEmpty()) return
+        val id = SavedDevice.wifiId(targetBrand, address)
+        val existing = savedDevices.firstOrNull { it.id == id }
+        val device = SavedDevice(
+            id = id,
+            name = existing?.name ?: "${targetBrand.label} ($address)",
+            type = SavedDeviceType.WIFI_TV,
+            brand = targetBrand,
+            host = address,
+            lastUsedMs = System.currentTimeMillis()
+        )
+        saveDevice(device)
+    }
+
+    fun saveCurrentDevice(customName: String? = null): SavedDevice? {
+        val cleanName = customName?.trim()?.takeIf { it.isNotEmpty() }
+        val now = System.currentTimeMillis()
+        val device: SavedDevice? = when (connectionMode) {
+            ConnectionMode.WIFI -> {
+                val host = ip.trim()
+                if (!brand.supportsWifi || host.isEmpty()) {
+                    notice = "Enter a Wi-Fi TV brand and IP address in Settings before saving."
+                    return null
+                }
+                val id = SavedDevice.wifiId(brand, host)
+                val existing = savedDevices.firstOrNull { it.id == id }
+                SavedDevice(
+                    id = id,
+                    name = cleanName ?: existing?.name ?: "${brand.label} ($host)",
+                    type = SavedDeviceType.WIFI_TV,
+                    brand = brand,
+                    host = host,
+                    lastUsedMs = now
+                )
+            }
+            ConnectionMode.BLUETOOTH -> {
+                val addr = btAddress.trim()
+                if (addr.isEmpty()) {
+                    notice = "Choose a Bluetooth TV in Settings before saving."
+                    return null
+                }
+                val id = SavedDevice.btId(addr)
+                val existing = savedDevices.firstOrNull { it.id == id }
+                SavedDevice(
+                    id = id,
+                    name = cleanName ?: existing?.name ?: "Bluetooth ($addr)",
+                    type = SavedDeviceType.BLUETOOTH_HID,
+                    btAddress = addr,
+                    btMouse = btMouse,
+                    lastUsedMs = now
+                )
+            }
+            ConnectionMode.IR -> {
+                val customRemote = selectedCustomIrRemote
+                if (customRemote == null) {
+                    notice = "Select or build a custom IR remote first to save it in My Devices."
+                    return null
+                }
+                return saveCustomIrAsDevice(customRemote, cleanName)
+            }
+        }
+        if (device != null) {
+            saveDevice(device)
+            notice = ""
+        }
+        return device
+    }
+
+    fun saveCustomIrAsDevice(remote: CustomIrRemote, customName: String? = null): SavedDevice {
+        val id = SavedDevice.irId(remote.id)
+        val existing = savedDevices.firstOrNull { it.id == id }
+        val device = SavedDevice(
+            id = id,
+            name = customName?.trim()?.takeIf { it.isNotEmpty() } ?: existing?.name ?: remote.name,
+            type = SavedDeviceType.CUSTOM_IR,
+            irRemoteId = remote.id,
+            lastUsedMs = System.currentTimeMillis()
+        )
+        saveDevice(device)
+        notice = ""
+        return device
+    }
+
+    fun saveDevice(device: SavedDevice) {
+        val updated = SavedDeviceCodec.upsert(savedDevices.toList(), device)
+        savedDevices.clear()
+        savedDevices.addAll(updated)
+        store.saveSavedDevices(updated)
+        activeSavedDeviceId = device.id
+        store.selectedSavedDeviceId = device.id
+        refreshHomeWidgets()
+    }
+
+    fun selectAndConnectSavedDevice(device: SavedDevice) {
+        val refreshed = device.copy(lastUsedMs = System.currentTimeMillis())
+        saveDevice(refreshed)
+        when (device.type) {
+            SavedDeviceType.WIFI_TV -> {
+                val targetBrand = device.brand ?: Brand.GENERIC_ANDROID_TV
+                client?.close()
+                client = null
+                brand = targetBrand
+                store.brand = targetBrand
+                ip = device.host
+                store.ip = device.host
+                found.clear()
+                scanMessage = ""
+                reloadApps()
+                connectionMode = ConnectionMode.WIFI
+                store.connectionMode = ConnectionMode.WIFI
+                connect()
+            }
+            SavedDeviceType.BLUETOOTH_HID -> {
+                client?.close()
+                client = null
+                btAddress = device.btAddress
+                store.btAddress = device.btAddress
+                btMouse = device.btMouse
+                store.btMouse = device.btMouse
+                connectionMode = ConnectionMode.BLUETOOTH
+                store.connectionMode = ConnectionMode.BLUETOOTH
+                connect()
+            }
+            SavedDeviceType.CUSTOM_IR -> {
+                if (customIrRemotes.none { it.id == device.irRemoteId }) {
+                    notice = "This custom IR remote was deleted."
+                    return
+                }
+                client?.close()
+                client = null
+                selectCustomIrRemote(device.irRemoteId)
+                connectionMode = ConnectionMode.IR
+                store.connectionMode = ConnectionMode.IR
+                connect()
+            }
+        }
+    }
+
+    fun removeSavedDevice(deviceId: String) {
+        savedDevices.removeAll { it.id == deviceId }
+        store.saveSavedDevices(savedDevices.toList())
+        if (activeSavedDeviceId == deviceId) {
+            activeSavedDeviceId = null
+            store.selectedSavedDeviceId = null
+        }
+        refreshHomeWidgets()
+    }
+
+    fun setInAppCardStyle(style: WidgetStyle) {
+        if (style == _inAppCardStyle.value) return
+        _inAppCardStyle.value = style
+        store.inAppCardStyle = style
+    }
+
+    fun sendQuickCardAction(device: SavedDevice, action: WidgetAction) {
+        val customRemote = if (device.type == SavedDeviceType.CUSTOM_IR) {
+            customIrRemotes.firstOrNull { it.id == device.irRemoteId }
+        } else {
+            null
+        }
+        when (val plan = WidgetCommandPlanner.plan(device, action, customRemote)) {
+            is WidgetExecutionPlan.WifiKey -> {
+                val matchesCurrent = connectionMode == ConnectionMode.WIFI &&
+                    brand == plan.device.brand &&
+                    ip.trim() == plan.device.host &&
+                    connected
+                if (matchesCurrent) {
+                    key(plan.key)
+                } else {
+                    selectAndConnectSavedDevice(plan.device)
+                    notice = "Connecting to ${plan.device.name}. Tap ${action.label} again once Paired."
+                }
+            }
+            is WidgetExecutionPlan.CustomIrKey -> {
+                sendCustomIrButton(plan.button)
+            }
+            is WidgetExecutionPlan.OpenAppPrompt -> {
+                if (device.type == SavedDeviceType.BLUETOOTH_HID) {
+                    val matchesBt = connectionMode == ConnectionMode.BLUETOOTH &&
+                        btAddress == device.btAddress &&
+                        connected
+                    if (matchesBt) {
+                        key(action.remoteKey)
+                    } else {
+                        selectAndConnectSavedDevice(device)
+                        notice = plan.reason
+                    }
+                } else {
+                    notice = plan.reason
+                }
+            }
+        }
+    }
+
+    private fun refreshHomeWidgets() {
+        try {
+            TvRemoteWidgetProvider.refreshAll(ctx)
+        } catch (_: RuntimeException) {
+        }
+    }
+
+    // ---- custom & replicated IR remotes ----
+
+    fun saveCustomIrRemote(remote: CustomIrRemote) {
+        val idx = customIrRemotes.indexOfFirst { it.id == remote.id }
+        if (idx >= 0) {
+            customIrRemotes[idx] = remote
+        } else {
+            customIrRemotes.add(remote)
+        }
+        store.saveCustomIrRemotes(customIrRemotes.toList())
+        selectCustomIrRemote(remote.id)
+        refreshHomeWidgets()
+    }
+
+    fun deleteCustomIrRemote(remoteId: String) {
+        customIrRemotes.removeAll { it.id == remoteId }
+        store.saveCustomIrRemotes(customIrRemotes.toList())
+        if (selectedCustomIrRemoteId == remoteId) {
+            selectCustomIrRemote(null)
+        }
+        val (remainingDevices, nextActiveId) = SavedDeviceCodec.unlinkCustomIrDevice(
+            savedDevices.toList(),
+            activeSavedDeviceId,
+            remoteId
+        )
+        if (remainingDevices.size != savedDevices.size || nextActiveId != activeSavedDeviceId) {
+            savedDevices.clear()
+            savedDevices.addAll(remainingDevices)
+            store.saveSavedDevices(remainingDevices)
+            activeSavedDeviceId = nextActiveId
+            store.selectedSavedDeviceId = nextActiveId
+        }
+        refreshHomeWidgets()
+    }
+
+    fun selectCustomIrRemote(remoteId: String?) {
+        val valid = remoteId?.takeIf { id -> customIrRemotes.any { it.id == id } }
+        selectedCustomIrRemoteId = valid
+        store.selectedCustomIrRemoteId = valid
+    }
+
+    fun sendCustomIrSignal(signal: IrSignal) {
+        val controller = IrBlasterController(irTransmitter, IrDatabase.defaultProfile(ApplianceCategory.TV))
+        report(controller.sendCustomSignal(signal))
+    }
+
+    fun sendCustomIrButton(button: CustomIrButton) {
+        sendCustomIrSignal(IrSignal(button.frequencyHz, button.pattern))
+    }
+
+    fun captureIrSignal(timeoutMs: Long = 5_000L) {
+        if (captureBusy) return
+        val gen = captureGeneration.incrementAndGet()
+        captureBusy = true
+        captureStatus = "Listening for IR signal..."
+        lastCapturedSignal = null
+        thread(name = "ir-capture") {
+            val result = learningReceiver.captureSignal(timeoutMs)
+            mainHandler.post {
+                if (captureGeneration.get() != gen) return@post
+                when (result) {
+                    is IrCaptureResult.Captured -> {
+                        lastCapturedSignal = result.signal
+                        captureStatus = "Captured ${result.signal.pattern.size} pulses (${result.signal.frequencyHz} Hz) via ${result.sourceLabel}."
+                    }
+                    is IrCaptureResult.NotSupported -> {
+                        captureStatus = result.reason
+                    }
+                    is IrCaptureResult.Failed -> {
+                        captureStatus = result.reason
+                    }
+                }
+                captureBusy = false
+            }
+        }
+    }
+
+    fun cancelIrCapture() {
+        val gen = captureGeneration.incrementAndGet()
+        learningReceiver.cancelCapture()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            captureBusy = false
+            captureStatus = "IR capture cancelled."
+        } else {
+            mainHandler.post {
+                if (captureGeneration.get() == gen) {
+                    captureBusy = false
+                    captureStatus = "IR capture cancelled."
+                }
+            }
+        }
+    }
+
+    fun consumeCapturedSignal() {
+        lastCapturedSignal = null
+    }
+
+    fun exportCustomIrRemote(remote: CustomIrRemote): String =
+        CustomIrCodec.exportRemote(remote)
+
+    fun importCustomIrRemotes(rawJson: String): Result<List<CustomIrRemote>> {
+        val result = CustomIrCodec.importRemotes(rawJson)
+        result.onSuccess { imported ->
+            imported.forEach { remote ->
+                val idx = customIrRemotes.indexOfFirst { it.id == remote.id }
+                if (idx >= 0) customIrRemotes[idx] = remote else customIrRemotes.add(remote)
+            }
+            store.saveCustomIrRemotes(customIrRemotes.toList())
+            selectCustomIrRemote(imported.first().id)
+            refreshHomeWidgets()
+        }
+        return result
     }
 
     // ---- registered apps ----
@@ -447,6 +842,8 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        learningReceiver.cancelCapture()
+        dongleMonitor.stop()
         scanner.stop()
         client?.close()
     }

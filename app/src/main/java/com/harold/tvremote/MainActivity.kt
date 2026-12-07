@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +31,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,8 +42,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -83,23 +94,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+val LocalRotateUi180 = compositionLocalOf { false }
+
 private val tabs = listOf(
-    "🎛" to "Remote",
-    "👆" to "Touchpad",
-    "⌨" to "Keyboard",
-    "⚙" to "Settings"
+    "Remote",
+    "Devices",
+    "Touchpad",
+    "Keyboard",
+    "Settings"
 )
 
 @Composable
 fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(0) }
+    val rotate180 = vm.rotateUi180
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
-    ) {
-        Scaffold(
+    CompositionLocalProvider(LocalRotateUi180 provides rotate180) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = if (rotate180) 180f else 0f }
+                .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
+        ) {
+            Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 Column {
@@ -126,11 +143,13 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                 Column {
                     HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
                     NavigationBar(containerColor = Panel) {
-                        tabs.forEachIndexed { index, (icon, label) ->
+                        tabs.forEachIndexed { index, label ->
+                            val selected = tab == index
+                            val iconTint = if (selected) Accent else TextDim
                             NavigationBarItem(
-                                selected = tab == index,
+                                selected = selected,
                                 onClick = { tab = index },
-                                icon = { Text(icon, fontSize = 20.sp) },
+                                icon = { NavTabIcon(index = index, tint = iconTint) },
                                 label = {
                                     Text(
                                         text = label,
@@ -141,6 +160,8 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                                 },
                                 colors = NavigationBarItemDefaults.colors(
                                     indicatorColor = Accent.copy(alpha = 0.28f),
+                                    selectedIconColor = Accent,
+                                    unselectedIconColor = TextDim,
                                     selectedTextColor = TextMain,
                                     unselectedTextColor = TextDim
                                 )
@@ -154,11 +175,13 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
             Box(modifier = Modifier.padding(padding).fillMaxSize()) {
                 when (tab) {
                     0 -> RemoteTab(vm)
-                    1 -> TouchpadTab(vm)
-                    2 -> KeyboardTab(vm)
+                    1 -> MyDevicePanel(vm)
+                    2 -> TouchpadTab(vm)
+                    3 -> KeyboardTab(vm)
                     else -> SettingsTab(vm)
                 }
             }
+        }
         }
     }
 }
@@ -166,8 +189,10 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
 @Composable
 fun PairingDialog(vm: RemoteViewModel) {
     var code by remember { mutableStateOf("") }
+    val rotate180 = LocalRotateUi180.current
     AlertDialog(
         onDismissRequest = { vm.cancelPairing() },
+        modifier = Modifier.graphicsLayer { rotationZ = if (rotate180) 180f else 0f },
         containerColor = PanelElevated,
         shape = RoundedCornerShape(24.dp),
         title = { Text("Pair with the TV", color = TextMain, fontWeight = FontWeight.Bold) },
@@ -240,6 +265,98 @@ fun StatusBar(vm: RemoteViewModel) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 190.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun NavTabIcon(index: Int, tint: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        when (index) {
+            0 -> {
+                // Remote silhouette with power dot and D-pad cross
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.23f, h * 0.08f),
+                    size = Size(w * 0.54f, h * 0.84f),
+                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                    style = stroke
+                )
+                drawCircle(color = tint, radius = 1.4.dp.toPx(), center = Offset(w * 0.50f, h * 0.25f))
+                drawLine(tint, Offset(w * 0.36f, h * 0.54f), Offset(w * 0.64f, h * 0.54f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.50f, h * 0.40f), Offset(w * 0.50f, h * 0.68f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+            }
+            1 -> {
+                // Saved devices / TV display with stand
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.10f, h * 0.16f),
+                    size = Size(w * 0.80f, h * 0.54f),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                    style = stroke
+                )
+                drawLine(tint, Offset(w * 0.50f, h * 0.70f), Offset(w * 0.50f, h * 0.84f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.28f, h * 0.84f), Offset(w * 0.72f, h * 0.84f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(color = tint, radius = 1.6.dp.toPx(), center = Offset(w * 0.34f, h * 0.43f))
+                drawCircle(color = tint, radius = 1.6.dp.toPx(), center = Offset(w * 0.66f, h * 0.43f))
+            }
+            2 -> {
+                // Trackpad with split bottom buttons and pointer cursor
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.10f, h * 0.14f),
+                    size = Size(w * 0.80f, h * 0.72f),
+                    cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx()),
+                    style = stroke
+                )
+                drawLine(tint, Offset(w * 0.10f, h * 0.66f), Offset(w * 0.90f, h * 0.66f), strokeWidth = 1.5.dp.toPx())
+                drawLine(tint, Offset(w * 0.50f, h * 0.66f), Offset(w * 0.50f, h * 0.86f), strokeWidth = 1.5.dp.toPx())
+                val cursor = Path().apply {
+                    moveTo(w * 0.36f, h * 0.25f)
+                    lineTo(w * 0.36f, h * 0.54f)
+                    lineTo(w * 0.45f, h * 0.47f)
+                    lineTo(w * 0.55f, h * 0.57f)
+                    lineTo(w * 0.61f, h * 0.51f)
+                    lineTo(w * 0.51f, h * 0.41f)
+                    lineTo(w * 0.60f, h * 0.39f)
+                    close()
+                }
+                drawPath(path = cursor, color = tint)
+            }
+            3 -> {
+                // Keyboard frame with keys and spacebar
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.08f, h * 0.20f),
+                    size = Size(w * 0.84f, h * 0.60f),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                    style = stroke
+                )
+                val dotR = 1.1.dp.toPx()
+                for (col in 0..3) {
+                    val x = w * (0.24f + col * 0.173f)
+                    drawCircle(tint, dotR, Offset(x, h * 0.37f))
+                    drawCircle(tint, dotR, Offset(x, h * 0.52f))
+                }
+                drawLine(tint, Offset(w * 0.28f, h * 0.66f), Offset(w * 0.72f, h * 0.66f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+            }
+            else -> {
+                // Settings cog
+                val c = Offset(w * 0.5f, h * 0.5f)
+                drawCircle(color = tint, radius = w * 0.14f, center = c, style = stroke)
+                drawCircle(color = tint, radius = w * 0.32f, center = c, style = stroke)
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    val sx = (c.x + Math.cos(angle) * (w * 0.31f)).toFloat()
+                    val sy = (c.y + Math.sin(angle) * (w * 0.31f)).toFloat()
+                    val ex = (c.x + Math.cos(angle) * (w * 0.42f)).toFloat()
+                    val ey = (c.y + Math.sin(angle) * (w * 0.42f)).toFloat()
+                    drawLine(tint, Offset(sx, sy), Offset(ex, ey), strokeWidth = 2.0.dp.toPx(), cap = StrokeCap.Round)
+                }
+            }
         }
     }
 }
