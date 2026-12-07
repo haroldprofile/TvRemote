@@ -6,6 +6,7 @@ import android.hardware.ConsumerIrManager
 interface IrTransmitter {
     fun hasEmitter(): Boolean
     fun transmit(frequencyHz: Int, pattern: IntArray): Boolean
+    fun lastError(): String? = null
 }
 
 class AndroidIrTransmitter(context: Context) : IrTransmitter {
@@ -95,7 +96,7 @@ class IrBlasterController(
             false
         }
         if (!transmitted) {
-            return SendResult.NotSupported("IR transmission failed.")
+            return SendResult.NotSupported(transmitter.lastError() ?: "IR transmission failed.")
         }
         if (spec is IrFrameSpec.Standard &&
             (spec.encoding == IrEncoding.RC5 || spec.encoding == IrEncoding.RC6)
@@ -126,7 +127,7 @@ class IrBlasterController(
         return if (transmitted) {
             SendResult.Ok
         } else {
-            SendResult.NotSupported("IR transmission failed.")
+            SendResult.NotSupported(transmitter.lastError() ?: "IR transmission failed.")
         }
     }
 
@@ -147,7 +148,7 @@ class IrBlasterController(
         return if (transmitted) {
             SendResult.Ok
         } else {
-            SendResult.NotSupported("IR transmission failed.")
+            SendResult.NotSupported(transmitter.lastError() ?: "IR transmission failed.")
         }
     }
 

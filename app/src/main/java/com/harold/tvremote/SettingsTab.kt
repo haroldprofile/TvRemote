@@ -287,47 +287,80 @@ private fun IrSections(vm: RemoteViewModel) {
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (vm.hasIrHardware) {
-                    "IR emitter ready"
-                } else {
-                    "No built-in IR blaster detected on this phone"
+                text = when {
+                    vm.hasBuiltInIr -> "Built-in IR emitter ready"
+                    vm.usbIrDiagnostics.attached && vm.usbIrDiagnostics.hasPermission -> "USB OTG IR blaster ready"
+                    vm.usbIrDiagnostics.attached -> "USB OTG IR dongle detected (tap Connect USB IR)"
+                    else -> "No built-in or USB IR blaster detected"
                 },
-                color = if (vm.hasIrHardware) Good else Danger,
+                color = when {
+                    vm.hasBuiltInIr || (vm.usbIrDiagnostics.attached && vm.usbIrDiagnostics.hasPermission) -> Good
+                    vm.usbIrDiagnostics.attached -> Warn
+                    else -> Danger
+                },
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }
 
         val dongle = vm.irDongleState
+        val usbDiag = vm.usbIrDiagnostics
         val dongleKindLabel = when (dongle.kind) {
             IrDongleKind.USB_OTG -> "USB OTG"
             IrDongleKind.AUDIO_JACK -> "Audio jack"
             IrDongleKind.NONE -> ""
         }
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(PanelElevated, bannerShape)
                 .border(1.dp, BorderSubtle, bannerShape)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .background(if (dongle.attached) Accent else TextDim, CircleShape)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (dongle.attached) {
-                    "$dongleKindLabel IR dongle: ${dongle.deviceName}"
-                } else {
-                    "No external IR dongle detected"
-                },
-                color = if (dongle.attached) TextMain else TextDim,
-                fontSize = 13.sp,
-                fontWeight = if (dongle.attached) FontWeight.SemiBold else FontWeight.Normal
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(if (dongle.attached) Accent else TextDim, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (dongle.attached) {
+                        val idSuffix = if (usbDiag.attached && usbDiag.vendorIdHex.isNotEmpty()) {
+                            " (${usbDiag.vendorIdHex}:${usbDiag.productIdHex})"
+                        } else ""
+                        "$dongleKindLabel IR dongle: ${dongle.deviceName}$idSuffix"
+                    } else {
+                        "No external IR dongle detected"
+                    },
+                    color = if (dongle.attached) TextMain else TextDim,
+                    fontSize = 13.sp,
+                    fontWeight = if (dongle.attached) FontWeight.SemiBold else FontWeight.Normal
+                )
+            }
+            if (usbDiag.attached) {
+                Text(
+                    text = usbDiag.statusText,
+                    color = if (usbDiag.hasPermission) TextDim else Warn,
+                    fontSize = 12.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Key3D(
+                        label = if (vm.usbIrBusy) "Checking..." else if (usbDiag.hasPermission) "Test USB handshake" else "Connect USB IR",
+                        modifier = Modifier.weight(1f),
+                        base = Accent,
+                        faceHeight = 42.dp,
+                        fontSize = 13.sp
+                    ) { vm.connectUsbIrDongle() }
+                    Key3D(
+                        label = "Test IR power",
+                        modifier = Modifier.weight(1f),
+                        faceHeight = 42.dp,
+                        fontSize = 13.sp
+                    ) { vm.testUsbIrPower() }
+                }
+            }
         }
 
         Text("Appliance category", color = TextMain, fontWeight = FontWeight.SemiBold)

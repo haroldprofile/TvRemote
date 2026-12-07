@@ -70,7 +70,7 @@ class TvRemoteWidgetProvider : AppWidgetProvider() {
         when (plan) {
             is WidgetExecutionPlan.CustomIrKey -> {
                 val controller = IrBlasterController(
-                    AndroidIrTransmitter(context),
+                    HybridIrTransmitter(context),
                     IrDatabase.defaultProfile(ApplianceCategory.TV)
                 )
                 val res = controller.sendCustomSignal(IrSignal(plan.button.frequencyHz, plan.button.pattern))

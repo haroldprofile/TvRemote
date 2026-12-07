@@ -69,6 +69,13 @@ class AndroidIrLearningReceiver(
                 return IrCaptureResult.Failed("Could not claim the USB IR dongle interface.")
             }
             val inEndpoint = endpointPair.second
+            // For ElkSmart / Ocrustar dongles, send the 0xFCx4 wake/handshake over Bulk OUT first.
+            if (device.vendorId == ElkSmartUsbProtocol.ELKSMART_VID) {
+                findOutEndpoint(claimedInterface)?.let { outEp ->
+                    val req = ElkSmartUsbProtocol.HANDSHAKE_REQUEST
+                    connection.bulkTransfer(outEp, req, req.size, 250)
+                }
+            }
             val buf = ByteArray(maxOf(64, inEndpoint.maxPacketSize))
             val timings = mutableListOf<Int>()
             val deadline = System.currentTimeMillis() + timeoutMs.coerceAtLeast(500L)
@@ -76,7 +83,17 @@ class AndroidIrLearningReceiver(
                 val remaining = (deadline - System.currentTimeMillis()).toInt().coerceIn(50, 400)
                 val read = connection.bulkTransfer(inEndpoint, buf, buf.size, remaining)
                 if (read > 1) {
-                    decodeTimingChunk(buf, read, timings)
+                    if (device.vendorId == ElkSmartUsbProtocol.ELKSMART_VID) {
+                        if (!ElkSmartUsbProtocol.isHandshakeAck(buf, read)) {
+                            val decoded = ElkSmartUsbProtocol.parseLearnedPulses(buf, read)
+                            for (us in decoded) {
+                                if (timings.size >= MAX_CAPTURE_TIMINGS) break
+                                timings.add(us)
+                            }
+                        }
+                    } else {
+                        decodeTimingChunk(buf, read, timings)
+                    }
                     if (timings.size >= MAX_CAPTURE_TIMINGS) break
                 } else if (read <= 0 && timings.isNotEmpty()) {
                     break
@@ -139,6 +156,18 @@ class AndroidIrLearningReceiver(
             usbManager.requestPermission(device, pi)
         } catch (_: RuntimeException) {
         }
+    }
+
+    private fun findOutEndpoint(iface: UsbInterface): UsbEndpoint? {
+        for (e in 0 until iface.endpointCount) {
+            val ep = iface.getEndpoint(e)
+            if (ep.direction == UsbConstants.USB_DIR_OUT &&
+                (ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK || ep.type == UsbConstants.USB_ENDPOINT_XFER_INT)
+            ) {
+                return ep
+            }
+        }
+        return null
     }
 
     private fun findInEndpoint(device: UsbDevice): Pair<UsbInterface, UsbEndpoint>? {

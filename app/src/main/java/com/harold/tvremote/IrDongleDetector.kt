@@ -20,7 +20,9 @@ data class IrDongleState(
     val attached: Boolean = false,
     val kind: IrDongleKind = IrDongleKind.NONE,
     val deviceName: String = "",
-    val supportsLearning: Boolean = false
+    val supportsLearning: Boolean = false,
+    val vendorId: Int = 0,
+    val productId: Int = 0
 )
 
 object IrDonglePolicy {
@@ -49,6 +51,7 @@ object IrDonglePolicy {
     )
 
     private val KNOWN_USB_IR_VIDS = setOf(
+        0x045C, // ElkSmart / Ocrustar Smart IR Blaster
         0x076D, // Tiqiaa / ZazaRemote
         0x10C4, // Silicon Labs CP210x
         0x1A86, // WCH CH340 / CH341
@@ -58,6 +61,7 @@ object IrDonglePolicy {
     )
 
     private val LEARNING_USB_IR_VIDS = setOf(
+        0x045C, // ElkSmart / Ocrustar (experimental receiver support)
         0x076D,
         0x10C4,
         0x1A86,
@@ -70,6 +74,7 @@ object IrDonglePolicy {
         "infrared",
         "tiqiaa",
         "elksmart",
+        "ocrustar",
         "zaza",
         "blaster",
         "remote"
@@ -102,6 +107,7 @@ object IrDonglePolicy {
         val lower = productName?.lowercase().orEmpty()
         return lower.contains("tiqiaa") ||
             lower.contains("elksmart") ||
+            lower.contains("ocrustar") ||
             lower.contains("zaza") ||
             lower.contains("learn")
     }
@@ -199,7 +205,9 @@ class AndroidIrDongleMonitor(
             attached = true,
             kind = IrDongleKind.USB_OTG,
             deviceName = name,
-            supportsLearning = IrDonglePolicy.isUsbIrLearningCapable(match.vendorId, match.productName)
+            supportsLearning = IrDonglePolicy.isUsbIrLearningCapable(match.vendorId, match.productName),
+            vendorId = match.vendorId,
+            productId = match.productId
         )
     }
 

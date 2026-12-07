@@ -1,8 +1,13 @@
 package com.harold.tvremote
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,9 +55,28 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     var pairingError by mutableStateOf("")
         private set
 
-    private val irTransmitter: IrTransmitter = AndroidIrTransmitter(application)
+    private val hybridIr = HybridIrTransmitter(application)
+    private val irTransmitter: IrTransmitter = hybridIr
     val hasIrHardware: Boolean
         get() = irTransmitter.hasEmitter()
+    val hasBuiltInIr: Boolean
+        get() = hybridIr.hasBuiltInEmitter()
+    var usbIrDiagnostics by mutableStateOf(hybridIr.usb.diagnostics())
+        private set
+    var usbIrBusy by mutableStateOf(false)
+        private set
+    private val usbPermissionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != UsbIrTransmitter.ACTION_USB_IR_PERMISSION) return
+            refreshUsbIrStatus()
+            if (hybridIr.usb.hasPermission()) {
+                connectUsbIrDongle()
+            } else {
+                notice = "USB permission was denied for the IR dongle."
+            }
+        }
+    }
+    private var usbReceiverRegistered = false
     var irCategory by mutableStateOf(store.irCategory)
         private set
     var irProfile by mutableStateOf(resolveIrProfile(store.irCategory, store.irProfileFor(store.irCategory)))
@@ -128,7 +152,19 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             activeSavedDeviceId = null
             store.selectedSavedDeviceId = null
         }
+        try {
+            ContextCompat.registerReceiver(
+                ctx,
+                usbPermissionReceiver,
+                IntentFilter(UsbIrTransmitter.ACTION_USB_IR_PERMISSION),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            usbReceiverRegistered = true
+        } catch (_: RuntimeException) {
+            usbReceiverRegistered = false
+        }
         dongleMonitor.start()
+        refreshUsbIrStatus()
         if (shouldAutoConnect(connectionMode, ip, btAddress)) connect()
         checkUpdate()
     }
@@ -256,6 +292,46 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onIrDongleStateChanged(state: IrDongleState) {
         irDongleState = state
+        refreshUsbIrStatus()
+        if (connectionMode == ConnectionMode.IR) {
+            connectIr()
+        }
+    }
+
+    fun refreshUsbIrStatus() {
+        usbIrDiagnostics = hybridIr.usb.diagnostics()
+    }
+
+    fun connectUsbIrDongle() {
+        if (usbIrBusy) return
+        usbIrBusy = true
+        thread(name = "usb-ir-handshake") {
+            val result = hybridIr.usb.testHandshake()
+            val diag = hybridIr.usb.diagnostics()
+            mainHandler.post {
+                usbIrDiagnostics = diag
+                usbIrBusy = false
+                if (connectionMode == ConnectionMode.IR) {
+                    connectIr()
+                }
+                notice = result
+            }
+        }
+    }
+
+    fun testUsbIrPower() {
+        thread(name = "usb-ir-test") {
+            val controller = (client as? IrBlasterController) ?: IrBlasterController(irTransmitter, irProfile)
+            val res = controller.sendAction(IrAction.POWER)
+            val diag = hybridIr.usb.diagnostics()
+            mainHandler.post {
+                usbIrDiagnostics = diag
+                notice = when (res) {
+                    SendResult.Ok -> "Sent ${irProfile.brand} Power IR signal."
+                    is SendResult.NotSupported -> res.message
+                }
+            }
+        }
     }
 
     private fun connectIr() {
@@ -842,6 +918,13 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        if (usbReceiverRegistered) {
+            try {
+                ctx.unregisterReceiver(usbPermissionReceiver)
+            } catch (_: RuntimeException) {
+            }
+            usbReceiverRegistered = false
+        }
         learningReceiver.cancelCapture()
         dongleMonitor.stop()
         scanner.stop()
