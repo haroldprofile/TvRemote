@@ -238,4 +238,25 @@ class IrDatabaseAndControllerTest {
         val controller3 = IrBlasterController(throwingTransmit, tvProfile)
         assertTrue(controller3.sendKey(RemoteKey.POWER) is SendResult.NotSupported)
     }
+
+    @Test
+    fun brandGroupsAndExpandedPhGlobalTemplatesAreUnique() {
+        val allIds = ApplianceCategory.values().flatMap { IrDatabase.profilesFor(it) }.map { it.id }
+        assertEquals("Duplicate IrProfile IDs found", allIds.size, allIds.toSet().size)
+
+        val tvGroups = IrDatabase.brandGroupsFor(ApplianceCategory.TV).toMap()
+        assertTrue((tvGroups["TCL"]?.size ?: 0) >= 4)
+        assertTrue((tvGroups["Samsung"]?.size ?: 0) >= 2)
+        assertTrue((tvGroups["Hisense"]?.size ?: 0) >= 2)
+        assertNotNull(IrDatabase.findProfile("tv_sharp"))
+        assertNotNull(IrDatabase.findProfile("tv_xiaomi"))
+        assertNotNull(IrDatabase.findProfile("ac_koppel"))
+        assertNotNull(IrDatabase.findProfile("ac_condura"))
+        assertNotNull(IrDatabase.findProfile("ac_kolin"))
+        assertNotNull(IrDatabase.findProfile("fan_dowell"))
+        assertNotNull(IrDatabase.findProfile("audio_konzert"))
+        assertNotNull(IrDatabase.findProfile("stb_affordabox"))
+        assertNotNull(IrDatabase.findProfile("stb_tvplus"))
+        assertNotNull(IrDatabase.findProfile("stb_gsat"))
+    }
 }

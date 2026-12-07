@@ -466,6 +466,385 @@ object IrDatabase {
             category = ApplianceCategory.TV,
             description = "Generic / Universal TV (NEC IR)",
             actions = tvNecMap(addr = 0x00)
+        ),
+        IrProfile(
+            id = "tv_samsung_alt",
+            brand = "Samsung (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "Samsung TV Alt (NEC 0x07)",
+            actions = tvNecMap(
+                addr = 0x07,
+                power = 0x02,
+                volUp = 0x07,
+                volDown = 0x0B,
+                mute = 0x0F,
+                chUp = 0x12,
+                chDown = 0x10,
+                source = 0x01,
+                menu = 0x1A,
+                home = 0x79,
+                up = 0x60,
+                down = 0x61,
+                left = 0x65,
+                right = 0x62,
+                ok = 0x68,
+                back = 0x58,
+                play = 0x47,
+                pause = 0x4A,
+                rewind = 0x45,
+                ff = 0x48,
+                info = 0x1F,
+                digits = intArrayOf(0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39)
+            )
+        ),
+        IrProfile(
+            id = "tv_lg_alt",
+            brand = "LG (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "LG Smart / Magic Alt (NEC 0x20DF)",
+            actions = tvNecMap(
+                addr = 0x20,
+                power = 0x10,
+                volUp = 0x40,
+                volDown = 0xC0,
+                mute = 0x90,
+                chUp = 0x00,
+                chDown = 0x80,
+                source = 0xD0,
+                menu = 0xC2,
+                home = 0x3E,
+                up = 0x02,
+                down = 0x82,
+                left = 0xE0,
+                right = 0x60,
+                ok = 0x22,
+                back = 0x14,
+                info = 0x55,
+                digits = intArrayOf(0x08, 0x88, 0x48, 0xC8, 0x28, 0xA8, 0x68, 0xE8, 0x18, 0x98)
+            )
+        ),
+        IrProfile(
+            id = "tv_coocaa_alt",
+            brand = "Coocaa (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "Coocaa Android / Google TV (NEC 0x0E)",
+            actions = tvNecMap(
+                addr = 0x0E,
+                power = 0x08,
+                volUp = 0x02,
+                volDown = 0x03,
+                mute = 0x09,
+                chUp = 0x00,
+                chDown = 0x01,
+                source = 0x0B,
+                menu = 0x43,
+                home = 0x47,
+                up = 0x40,
+                down = 0x41,
+                left = 0x07,
+                right = 0x06,
+                ok = 0x44,
+                back = 0x28,
+                digits = intArrayOf(0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59)
+            )
+        ),
+        IrProfile(
+            id = "tv_devant_alt",
+            brand = "Devant (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "Devant Android TV Alt (NEC 0x40)",
+            actions = tvNecMap(
+                addr = 0x40,
+                power = 0x0A,
+                volUp = 0x1A,
+                volDown = 0x1E,
+                mute = 0x0C,
+                chUp = 0x1B,
+                chDown = 0x1F,
+                source = 0x14,
+                menu = 0x16,
+                home = 0x48,
+                up = 0x19,
+                down = 0x1D,
+                left = 0x42,
+                right = 0x40,
+                ok = 0x21,
+                back = 0x17,
+                digits = intArrayOf(0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39)
+            )
+        ),
+        IrProfile(
+            id = "tv_astron_alt",
+            brand = "Astron (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "Astron Digital TV Alt (NEC 0x80)",
+            actions = tvNecMap(
+                addr = 0x80,
+                power = 0x12,
+                volUp = 0x1A,
+                volDown = 0x1E,
+                mute = 0x10,
+                chUp = 0x1B,
+                chDown = 0x1F,
+                source = 0x0C,
+                menu = 0x0D,
+                home = 0x48,
+                up = 0x04,
+                down = 0x05,
+                left = 0x06,
+                right = 0x07,
+                ok = 0x08,
+                back = 0x09,
+                digits = intArrayOf(0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59)
+            )
+        ),
+        IrProfile(
+            id = "tv_sony_sirc15",
+            brand = "Sony (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "Sony Bravia Google TV (SIRC 15-bit IR)",
+            actions = mapOf(
+                IrAction.POWER to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x15, repeats = 3),
+                IrAction.VOL_UP to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x12, repeats = 3),
+                IrAction.VOL_DOWN to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x13, repeats = 3),
+                IrAction.MUTE to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x14, repeats = 3),
+                IrAction.CH_UP to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x10, repeats = 3),
+                IrAction.CH_DOWN to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x11, repeats = 3),
+                IrAction.SOURCE to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x25, repeats = 3),
+                IrAction.MENU to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x60, repeats = 3),
+                IrAction.HOME to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x64, repeats = 3),
+                IrAction.UP to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x74, repeats = 3),
+                IrAction.DOWN to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x75, repeats = 3),
+                IrAction.LEFT to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x34, repeats = 3),
+                IrAction.RIGHT to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x33, repeats = 3),
+                IrAction.OK to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x65, repeats = 3),
+                IrAction.BACK to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x23, repeats = 3),
+                IrAction.INFO to IrFrameSpec.Standard(IrEncoding.SONY_SIRC_15, 0x01, 0x3A, repeats = 3)
+            )
+        ),
+        IrProfile(
+            id = "tv_philips_rc6",
+            brand = "Philips (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "Philips Android / Smart TV (RC6 IR)",
+            actions = mapOf(
+                IrAction.POWER to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x0C),
+                IrAction.VOL_UP to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x10),
+                IrAction.VOL_DOWN to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x11),
+                IrAction.MUTE to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x0D),
+                IrAction.CH_UP to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x20),
+                IrAction.CH_DOWN to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x21),
+                IrAction.SOURCE to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x38),
+                IrAction.MENU to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x54),
+                IrAction.HOME to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x55),
+                IrAction.UP to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x58),
+                IrAction.DOWN to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x59),
+                IrAction.LEFT to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x5A),
+                IrAction.RIGHT to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x5B),
+                IrAction.OK to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x5C),
+                IrAction.BACK to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x0A),
+                IrAction.INFO to IrFrameSpec.Standard(IrEncoding.RC6, 0x00, 0x0F)
+            )
+        ),
+        IrProfile(
+            id = "tv_hisense",
+            brand = "Hisense (Template 1)",
+            category = ApplianceCategory.TV,
+            description = "Hisense VIDAA / Smart TV (NEC 0xBF)",
+            actions = tvNecMap(
+                addr = 0xBF,
+                power = 0x0D,
+                volUp = 0x44,
+                volDown = 0x43,
+                mute = 0x0E,
+                chUp = 0x4B,
+                chDown = 0x4A,
+                source = 0x12,
+                menu = 0x14,
+                home = 0x50,
+                up = 0x16,
+                down = 0x17,
+                left = 0x19,
+                right = 0x18,
+                ok = 0x15,
+                back = 0x48,
+                info = 0x49,
+                digits = intArrayOf(0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09)
+            )
+        ),
+        IrProfile(
+            id = "tv_hisense_alt",
+            brand = "Hisense (Template 2)",
+            category = ApplianceCategory.TV,
+            description = "Hisense Android / Google TV (NEC 0x04)",
+            actions = tvNecMap(
+                addr = 0x04,
+                power = 0x08,
+                volUp = 0x02,
+                volDown = 0x03,
+                mute = 0x09,
+                chUp = 0x00,
+                chDown = 0x01,
+                source = 0x0B,
+                menu = 0x43,
+                home = 0x7B,
+                up = 0x40,
+                down = 0x41,
+                left = 0x07,
+                right = 0x06,
+                ok = 0x44,
+                back = 0x28,
+                info = 0xAA,
+                digits = intArrayOf(0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39)
+            )
+        ),
+        IrProfile(
+            id = "tv_sharp",
+            brand = "Sharp",
+            category = ApplianceCategory.TV,
+            description = "Sharp Aquos TV (Kaseikyo IR)",
+            actions = mapOf(
+                IrAction.POWER to kaseikyo(0x01, 0x16),
+                IrAction.VOL_UP to kaseikyo(0x01, 0x14),
+                IrAction.VOL_DOWN to kaseikyo(0x01, 0x15),
+                IrAction.MUTE to kaseikyo(0x01, 0x17),
+                IrAction.CH_UP to kaseikyo(0x01, 0x11),
+                IrAction.CH_DOWN to kaseikyo(0x01, 0x12),
+                IrAction.SOURCE to kaseikyo(0x01, 0x13),
+                IrAction.MENU to kaseikyo(0x01, 0x27),
+                IrAction.HOME to kaseikyo(0x01, 0x48),
+                IrAction.UP to kaseikyo(0x01, 0x57),
+                IrAction.DOWN to kaseikyo(0x01, 0x20),
+                IrAction.LEFT to kaseikyo(0x01, 0x21),
+                IrAction.RIGHT to kaseikyo(0x01, 0x22),
+                IrAction.OK to kaseikyo(0x01, 0x52),
+                IrAction.BACK to kaseikyo(0x01, 0x23),
+                IrAction.INFO to kaseikyo(0x01, 0x1B)
+            )
+        ),
+        IrProfile(
+            id = "tv_panasonic",
+            brand = "Panasonic",
+            category = ApplianceCategory.TV,
+            description = "Panasonic Viera TV (Kaseikyo IR)",
+            actions = mapOf(
+                IrAction.POWER to kaseikyo(0x00, 0x3D),
+                IrAction.VOL_UP to kaseikyo(0x00, 0x20),
+                IrAction.VOL_DOWN to kaseikyo(0x00, 0x21),
+                IrAction.MUTE to kaseikyo(0x00, 0x32),
+                IrAction.CH_UP to kaseikyo(0x00, 0x34),
+                IrAction.CH_DOWN to kaseikyo(0x00, 0x35),
+                IrAction.SOURCE to kaseikyo(0x00, 0x05),
+                IrAction.MENU to kaseikyo(0x00, 0x52),
+                IrAction.HOME to kaseikyo(0x00, 0x8F),
+                IrAction.UP to kaseikyo(0x00, 0x4A),
+                IrAction.DOWN to kaseikyo(0x00, 0x4B),
+                IrAction.LEFT to kaseikyo(0x00, 0x4E),
+                IrAction.RIGHT to kaseikyo(0x00, 0x4F),
+                IrAction.OK to kaseikyo(0x00, 0x49),
+                IrAction.BACK to kaseikyo(0x00, 0xD4),
+                IrAction.INFO to kaseikyo(0x00, 0x39)
+            )
+        ),
+        IrProfile(
+            id = "tv_xiaomi",
+            brand = "Xiaomi / Mi TV",
+            category = ApplianceCategory.TV,
+            description = "Xiaomi Mi TV / Redmi TV (NEC 0x18)",
+            actions = tvNecMap(
+                addr = 0x18,
+                power = 0x0A,
+                volUp = 0x16,
+                volDown = 0x17,
+                mute = 0x0E,
+                chUp = 0x1A,
+                chDown = 0x1B,
+                source = 0x0B,
+                menu = 0x13,
+                home = 0x12,
+                up = 0x14,
+                down = 0x15,
+                left = 0x18,
+                right = 0x19,
+                ok = 0x11,
+                back = 0x10,
+                digits = intArrayOf(0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49)
+            )
+        ),
+        IrProfile(
+            id = "tv_toshiba",
+            brand = "Toshiba",
+            category = ApplianceCategory.TV,
+            description = "Toshiba Regza TV (NEC 0x40)",
+            actions = tvNecMap(
+                addr = 0x40,
+                power = 0x12,
+                volUp = 0x1A,
+                volDown = 0x1E,
+                mute = 0x10,
+                chUp = 0x1B,
+                chDown = 0x1F,
+                source = 0x0F,
+                menu = 0x5B,
+                home = 0x54,
+                up = 0x19,
+                down = 0x1D,
+                left = 0x42,
+                right = 0x40,
+                ok = 0x21,
+                back = 0x43,
+                digits = intArrayOf(0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69)
+            )
+        ),
+        IrProfile(
+            id = "tv_haier",
+            brand = "Haier",
+            category = ApplianceCategory.TV,
+            description = "Haier LED / Google TV (NEC 0x10)",
+            actions = tvNecMap(
+                addr = 0x10,
+                power = 0x0C,
+                volUp = 0x44,
+                volDown = 0x45,
+                mute = 0x0D,
+                chUp = 0x46,
+                chDown = 0x47,
+                source = 0x0B,
+                menu = 0x1A,
+                home = 0x4B,
+                up = 0x11,
+                down = 0x12,
+                left = 0x13,
+                right = 0x14,
+                ok = 0x15,
+                back = 0x1B,
+                digits = intArrayOf(0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39)
+            )
+        ),
+        IrProfile(
+            id = "tv_skyworth",
+            brand = "Skyworth",
+            category = ApplianceCategory.TV,
+            description = "Skyworth Android / Google TV (NEC 0x0E)",
+            actions = tvNecMap(
+                addr = 0x0E,
+                power = 0x0C,
+                volUp = 0x14,
+                volDown = 0x15,
+                mute = 0x0D,
+                chUp = 0x12,
+                chDown = 0x13,
+                source = 0x0B,
+                menu = 0x16,
+                home = 0x48,
+                up = 0x19,
+                down = 0x1D,
+                left = 0x42,
+                right = 0x40,
+                ok = 0x21,
+                back = 0x17,
+                digits = intArrayOf(0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69)
+            )
         )
     )
 
@@ -546,6 +925,61 @@ object IrDatabase {
                 IrAction.AC_TIMER to nec(0xB7, 0x6C)
             ),
             acProtocol = "tcl_stateful"
+        ),
+        IrProfile(
+            id = "ac_koppel",
+            brand = "Koppel",
+            category = ApplianceCategory.AIR_CONDITIONER,
+            description = "Koppel Inverter Split / Window AC (stateful)",
+            actions = mapOf(
+                IrAction.AC_SWING to nec(0xB8, 0x6B),
+                IrAction.AC_TIMER to nec(0xB8, 0x6C)
+            ),
+            acProtocol = "koppel_stateful"
+        ),
+        IrProfile(
+            id = "ac_condura",
+            brand = "Condura",
+            category = ApplianceCategory.AIR_CONDITIONER,
+            description = "Condura Inverter / Window AC (stateful)",
+            actions = mapOf(
+                IrAction.AC_SWING to nec(0xB9, 0x6B),
+                IrAction.AC_TIMER to nec(0xB9, 0x6C)
+            ),
+            acProtocol = "condura_stateful"
+        ),
+        IrProfile(
+            id = "ac_kolin",
+            brand = "Kolin",
+            category = ApplianceCategory.AIR_CONDITIONER,
+            description = "Kolin Quad / Inverter AC (stateful)",
+            actions = mapOf(
+                IrAction.AC_SWING to nec(0xBA, 0x6B),
+                IrAction.AC_TIMER to nec(0xBA, 0x6C)
+            ),
+            acProtocol = "kolin_stateful"
+        ),
+        IrProfile(
+            id = "ac_gree",
+            brand = "Gree",
+            category = ApplianceCategory.AIR_CONDITIONER,
+            description = "Gree / Aux split AC (stateful)",
+            actions = mapOf(
+                IrAction.AC_SWING to nec(0xBB, 0x6B),
+                IrAction.AC_TIMER to nec(0xBB, 0x6C)
+            ),
+            acProtocol = "gree_stateful"
+        ),
+        IrProfile(
+            id = "ac_haier",
+            brand = "Haier",
+            category = ApplianceCategory.AIR_CONDITIONER,
+            description = "Haier Clean Cool AC (stateful)",
+            actions = mapOf(
+                IrAction.AC_SWING to nec(0xBC, 0x6B),
+                IrAction.AC_TIMER to nec(0xBC, 0x6C)
+            ),
+            acProtocol = "haier_stateful"
         )
     )
 
@@ -587,6 +1021,45 @@ object IrDatabase {
                 IrAction.FAN_OSCILLATE to kaseikyo(0x04, 0x03),
                 IrAction.FAN_MODE to kaseikyo(0x04, 0x04),
                 IrAction.FAN_TIMER to kaseikyo(0x04, 0x05)
+            )
+        ),
+        IrProfile(
+            id = "fan_dowell",
+            brand = "Dowell / Camel",
+            category = ApplianceCategory.FAN,
+            description = "Dowell & Camel stand / tower fan (NEC IR)",
+            actions = mapOf(
+                IrAction.FAN_POWER to nec(0x03, 0x10),
+                IrAction.FAN_SPEED to nec(0x03, 0x11),
+                IrAction.FAN_OSCILLATE to nec(0x03, 0x12),
+                IrAction.FAN_MODE to nec(0x03, 0x13),
+                IrAction.FAN_TIMER to nec(0x03, 0x14)
+            )
+        ),
+        IrProfile(
+            id = "fan_xiaomi",
+            brand = "Xiaomi / Smart Fan",
+            category = ApplianceCategory.FAN,
+            description = "Xiaomi / Mi Standing Fan (NEC IR)",
+            actions = mapOf(
+                IrAction.FAN_POWER to nec(0x08, 0x01),
+                IrAction.FAN_SPEED to nec(0x08, 0x02),
+                IrAction.FAN_OSCILLATE to nec(0x08, 0x03),
+                IrAction.FAN_MODE to nec(0x08, 0x04),
+                IrAction.FAN_TIMER to nec(0x08, 0x05)
+            )
+        ),
+        IrProfile(
+            id = "fan_dyson",
+            brand = "Dyson",
+            category = ApplianceCategory.FAN,
+            description = "Dyson Cool / Purifier Fan (NEC IR)",
+            actions = mapOf(
+                IrAction.FAN_POWER to nec(0x09, 0x01),
+                IrAction.FAN_SPEED to nec(0x09, 0x02),
+                IrAction.FAN_OSCILLATE to nec(0x09, 0x03),
+                IrAction.FAN_MODE to nec(0x09, 0x04),
+                IrAction.FAN_TIMER to nec(0x09, 0x05)
             )
         )
     )
@@ -637,6 +1110,51 @@ object IrDatabase {
                 IrAction.SOURCE to nec(0x2A, 0x0B),
                 IrAction.PLAY to nec(0x2A, 0xB0),
                 IrAction.PAUSE to nec(0x2A, 0xBA)
+            )
+        ),
+        IrProfile(
+            id = "audio_konzert",
+            brand = "Konzert / Platinum",
+            category = ApplianceCategory.AUDIO,
+            description = "Konzert & Platinum Karaoke / Amplifier (NEC IR)",
+            actions = mapOf(
+                IrAction.POWER to nec(0x2B, 0x01),
+                IrAction.VOL_UP to nec(0x2B, 0x02),
+                IrAction.VOL_DOWN to nec(0x2B, 0x03),
+                IrAction.MUTE to nec(0x2B, 0x04),
+                IrAction.SOURCE to nec(0x2B, 0x05),
+                IrAction.PLAY to nec(0x2B, 0x06),
+                IrAction.PAUSE to nec(0x2B, 0x07)
+            )
+        ),
+        IrProfile(
+            id = "audio_jbl",
+            brand = "JBL / Bose",
+            category = ApplianceCategory.AUDIO,
+            description = "JBL Bar & Bose Soundbar (NEC IR)",
+            actions = mapOf(
+                IrAction.POWER to nec(0x2D, 0x4C),
+                IrAction.VOL_UP to nec(0x2D, 0x02),
+                IrAction.VOL_DOWN to nec(0x2D, 0x03),
+                IrAction.MUTE to nec(0x2D, 0x01),
+                IrAction.SOURCE to nec(0x2D, 0x0F),
+                IrAction.PLAY to nec(0x2D, 0x55),
+                IrAction.PAUSE to nec(0x2D, 0x56)
+            )
+        ),
+        IrProfile(
+            id = "audio_philips",
+            brand = "Philips Audio",
+            category = ApplianceCategory.AUDIO,
+            description = "Philips Soundbar / Home Audio (RC5 IR)",
+            actions = mapOf(
+                IrAction.POWER to rc5(0x10, 0x0C),
+                IrAction.VOL_UP to rc5(0x10, 0x10),
+                IrAction.VOL_DOWN to rc5(0x10, 0x11),
+                IrAction.MUTE to rc5(0x10, 0x0D),
+                IrAction.SOURCE to rc5(0x10, 0x38),
+                IrAction.PLAY to rc5(0x10, 0x35),
+                IrAction.PAUSE to rc5(0x10, 0x30)
             )
         )
     )
@@ -695,8 +1213,85 @@ object IrDatabase {
             id = "stb_dtv",
             brand = "ISDB-T / DTV Box",
             category = ApplianceCategory.SET_TOP_BOX,
-            description = "Philippine Digital TV Box (Affordabox / Baron / Generic)",
+            description = "Philippine Digital TV Box (Baron / Generic)",
             actions = tvNecMap(addr = 0x01)
+        ),
+        IrProfile(
+            id = "stb_affordabox",
+            brand = "GMA Affordabox",
+            category = ApplianceCategory.SET_TOP_BOX,
+            description = "GMA Affordabox ISDB-T Receiver (NEC 0x86)",
+            actions = tvNecMap(
+                addr = 0x86,
+                power = 0x0C,
+                volUp = 0x1B,
+                volDown = 0x1A,
+                mute = 0x0D,
+                chUp = 0x1F,
+                chDown = 0x1E,
+                source = 0x0B,
+                menu = 0x1C,
+                home = 0x48,
+                up = 0x50,
+                down = 0x51,
+                left = 0x52,
+                right = 0x53,
+                ok = 0x54,
+                back = 0x0A,
+                info = 0x0F,
+                digits = intArrayOf(0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09)
+            )
+        ),
+        IrProfile(
+            id = "stb_tvplus",
+            brand = "ABS-CBN TVplus",
+            category = ApplianceCategory.SET_TOP_BOX,
+            description = "ABS-CBN TVplus / Mahiwagang Black Box (NEC 0x20)",
+            actions = tvNecMap(
+                addr = 0x20,
+                power = 0x0A,
+                volUp = 0x12,
+                volDown = 0x13,
+                mute = 0x0C,
+                chUp = 0x10,
+                chDown = 0x11,
+                source = 0x0B,
+                menu = 0x1A,
+                home = 0x47,
+                up = 0x40,
+                down = 0x41,
+                left = 0x42,
+                right = 0x43,
+                ok = 0x44,
+                back = 0x28,
+                info = 0x1F,
+                digits = intArrayOf(0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39)
+            )
+        ),
+        IrProfile(
+            id = "stb_gsat",
+            brand = "GSat",
+            category = ApplianceCategory.SET_TOP_BOX,
+            description = "GSat Direct TV / Satellite Box (NEC 0x24)",
+            actions = tvNecMap(
+                addr = 0x24,
+                power = 0x01,
+                volUp = 0x02,
+                volDown = 0x03,
+                mute = 0x04,
+                chUp = 0x05,
+                chDown = 0x06,
+                source = 0x07,
+                menu = 0x08,
+                home = 0x09,
+                up = 0x0A,
+                down = 0x0B,
+                left = 0x0C,
+                right = 0x0D,
+                ok = 0x0E,
+                back = 0x0F,
+                info = 0x1A
+            )
         )
     )
 
@@ -705,6 +1300,17 @@ object IrDatabase {
 
     fun profilesFor(category: ApplianceCategory): List<IrProfile> =
         allProfiles.filter { it.category == category }
+
+    fun brandGroupName(profileBrand: String): String =
+        profileBrand.substringBefore(" (Template").substringBefore(" (Alt").trim()
+
+    fun brandGroupsFor(category: ApplianceCategory): List<Pair<String, List<IrProfile>>> {
+        val grouped = LinkedHashMap<String, MutableList<IrProfile>>()
+        for (p in profilesFor(category)) {
+            grouped.getOrPut(brandGroupName(p.brand)) { mutableListOf() }.add(p)
+        }
+        return grouped.entries.map { it.key to it.value.toList() }
+    }
 
     fun findProfile(id: String): IrProfile? =
         allProfiles.firstOrNull { it.id == id }
