@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -91,7 +92,15 @@ fun BluetoothSection(vm: RemoteViewModel) {
         }
         devices.forEach { d ->
             val selected = d.address == vm.btAddress
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val rowShape = RoundedCornerShape(16.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PanelElevated, rowShape)
+                    .border(1.dp, BorderSubtle, rowShape)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(d.name ?: d.address, color = TextMain, fontWeight = FontWeight.SemiBold)
                     Text(d.address, color = TextDim, fontSize = 12.sp)
@@ -128,10 +137,12 @@ fun BluetoothSection(vm: RemoteViewModel) {
 
 @Composable
 fun SectionCardPublic(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val cardShape = RoundedCornerShape(24.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Panel, RoundedCornerShape(24.dp))
+            .background(Panel, cardShape)
+            .border(1.dp, BorderSubtle, cardShape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {

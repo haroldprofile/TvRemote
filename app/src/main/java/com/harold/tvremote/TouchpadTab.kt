@@ -20,7 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,8 +59,8 @@ fun TouchpadTab(vm: RemoteViewModel) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Panel, padShape)
-                .border(1.dp, Color.White.copy(alpha = 0.1f), padShape)
+                .background(Brush.verticalGradient(listOf(PanelElevated, Panel)), padShape)
+                .border(1.dp, BorderSubtle, padShape)
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { vm.key(RemoteKey.OK) },
