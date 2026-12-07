@@ -234,7 +234,8 @@ object IrDatabase {
                 left = 0x42,
                 right = 0x40,
                 ok = 0x21,
-                back = 0x17
+                back = 0x17,
+                digits = intArrayOf(0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09)
             )
         ),
         IrProfile(
@@ -258,7 +259,8 @@ object IrDatabase {
                 left = 0x07,
                 right = 0x06,
                 ok = 0x44,
-                back = 0x28
+                back = 0x28,
+                digits = intArrayOf(0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59)
             )
         ),
         IrProfile(
@@ -282,7 +284,8 @@ object IrDatabase {
                 left = 0x06,
                 right = 0x07,
                 ok = 0x08,
-                back = 0x09
+                back = 0x09,
+                digits = intArrayOf(0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59)
             )
         ),
         IrProfile(
@@ -299,7 +302,7 @@ object IrDatabase {
                 IrAction.CH_DOWN to sony(0x01, 0x11),
                 IrAction.SOURCE to sony(0x01, 0x25),
                 IrAction.MENU to sony(0x01, 0x60),
-                IrAction.HOME to sony(0x01, 0x60),
+                IrAction.HOME to sony(0x01, 0x64),
                 IrAction.UP to sony(0x01, 0x74),
                 IrAction.DOWN to sony(0x01, 0x75),
                 IrAction.LEFT to sony(0x01, 0x34),
@@ -595,7 +598,8 @@ object IrDatabase {
                 right = 0x56,
                 ok = 0x57,
                 back = 0x0A,
-                info = 0x0F
+                info = 0x0F,
+                digits = intArrayOf(0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09)
             )
         ),
         IrProfile(

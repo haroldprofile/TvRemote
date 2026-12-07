@@ -193,4 +193,49 @@ class IrDatabaseAndControllerTest {
         assertTrue(controller.sendAcState(true, 24, AcMode.COOL, AcFanSpeed.AUTO) is SendResult.NotSupported)
         assertEquals(0, transmitter.transmissions.size)
     }
+
+    @Test
+    fun everyProfileHasUniqueIrFrameSpecsAcrossAllActions() {
+        val allProfiles = ApplianceCategory.values().flatMap { IrDatabase.profilesFor(it) }
+        allProfiles.forEach { profile ->
+            val collisions = profile.actions.entries
+                .groupBy({ it.value }, { it.key })
+                .filterValues { it.size > 1 }
+            assertTrue(
+                "Duplicate IrFrameSpec in ${profile.id}: $collisions",
+                collisions.isEmpty()
+            )
+        }
+    }
+
+    @Test
+    fun controllerHandlesThrowingTransmitterGracefully() {
+        val throwingEmitterCheck = object : IrTransmitter {
+            override fun hasEmitter(): Boolean = throw RuntimeException("hardware check failed")
+            override fun transmit(frequencyHz: Int, pattern: IntArray): Boolean = true
+        }
+        val acProfile = IrDatabase.findProfile("ac_carrier")!!
+        val controller1 = IrBlasterController(throwingEmitterCheck, acProfile)
+        val statuses = mutableListOf<String>()
+        controller1.onStatus = { statuses.add(it) }
+        controller1.connect()
+        assertFalse(controller1.hasHardware)
+        assertEquals(listOf("No IR emitter"), statuses)
+        assertTrue(controller1.sendAction(IrAction.AC_SWING) is SendResult.NotSupported)
+        assertTrue(controller1.sendAcState(true, 24, AcMode.COOL, AcFanSpeed.AUTO) is SendResult.NotSupported)
+
+        val throwingTransmit = object : IrTransmitter {
+            override fun hasEmitter(): Boolean = true
+            override fun transmit(frequencyHz: Int, pattern: IntArray): Boolean =
+                throw RuntimeException("transmit binder failure")
+        }
+        val controller2 = IrBlasterController(throwingTransmit, acProfile)
+        assertTrue(controller2.hasHardware)
+        assertTrue(controller2.sendAction(IrAction.AC_SWING) is SendResult.NotSupported)
+        assertTrue(controller2.sendAcState(true, 24, AcMode.COOL, AcFanSpeed.AUTO) is SendResult.NotSupported)
+
+        val tvProfile = IrDatabase.findProfile("tv_tcl")!!
+        val controller3 = IrBlasterController(throwingTransmit, tvProfile)
+        assertTrue(controller3.sendKey(RemoteKey.POWER) is SendResult.NotSupported)
+    }
 }

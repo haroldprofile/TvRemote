@@ -126,6 +126,15 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             ConnectionMode.WIFI -> Unit
         }
         notice = ""
+        val b = brand
+        if (!b.supportsWifi) {
+            client?.close()
+            client = null
+            showPairing = false
+            status = "IR mode required"
+            notice = irOnlyNotice(b)
+            return
+        }
         val address = ip.trim()
         if (address.isEmpty()) {
             status = "Enter the TV address in Settings"
@@ -133,13 +142,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         }
         client?.close()
         status = "Connecting..."
-        val b = brand
         val c = BrandRegistry.controllerFor(b, address, store.tokenFor(b, address))
         if (c == null) {
             client = null
             showPairing = false
             status = "IR mode required"
-            notice = "${b.label} uses IR Blaster mode. Switch Connection mode to IR Blaster (or choose Android / Google TV for Android models)."
+            notice = irOnlyNotice(b)
             return
         }
         showPairing = false
@@ -474,6 +482,15 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         fun nextAcFanSpeed(current: AcFanSpeed): AcFanSpeed {
             val values = AcFanSpeed.values()
             return values[(current.ordinal + 1) % values.size]
+        }
+
+        fun irOnlyNotice(brand: Brand): String =
+            "${brand.label} uses IR Blaster mode. Switch Connection mode to IR Blaster (or choose Android / Google TV for Android models)."
+
+        fun wifiConnectError(brand: Brand, address: String): Pair<String, String>? = when {
+            !brand.supportsWifi -> "IR mode required" to irOnlyNotice(brand)
+            address.trim().isEmpty() -> "Enter the TV address in Settings" to ""
+            else -> null
         }
     }
 }

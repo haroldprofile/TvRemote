@@ -50,7 +50,11 @@ class IrBlasterController(
     private var toggleBit = false
 
     val hasHardware: Boolean
-        get() = transmitter.hasEmitter()
+        get() = try {
+            transmitter.hasEmitter()
+        } catch (_: RuntimeException) {
+            false
+        }
 
     override fun connect() {
         onStatus?.invoke(if (hasHardware) "IR ready" else "No IR emitter")
@@ -70,7 +74,12 @@ class IrBlasterController(
         val spec = profile.actions[action]
             ?: return SendResult.NotSupported("${action.label} is not available for ${profile.brand}.")
         val signal = IrProtocol.encode(spec, toggleBit)
-        if (!transmitter.transmit(signal.frequencyHz, signal.pattern)) {
+        val transmitted = try {
+            transmitter.transmit(signal.frequencyHz, signal.pattern)
+        } catch (_: RuntimeException) {
+            false
+        }
+        if (!transmitted) {
             return SendResult.NotSupported("IR transmission failed.")
         }
         if (spec is IrFrameSpec.Standard &&
@@ -94,7 +103,12 @@ class IrBlasterController(
             return SendResult.NotSupported("Stateful AC control is not supported for ${profile.brand}.")
         }
         val signal = IrProtocol.buildAcStateSignal(profile.id, powerOn, tempC, mode, fanSpeed)
-        return if (transmitter.transmit(signal.frequencyHz, signal.pattern)) {
+        val transmitted = try {
+            transmitter.transmit(signal.frequencyHz, signal.pattern)
+        } catch (_: RuntimeException) {
+            false
+        }
+        return if (transmitted) {
             SendResult.Ok
         } else {
             SendResult.NotSupported("IR transmission failed.")

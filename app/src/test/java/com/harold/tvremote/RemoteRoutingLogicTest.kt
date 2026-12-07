@@ -106,4 +106,19 @@ class RemoteRoutingLogicTest {
         assertEquals(AcFanSpeed.HIGH, RemoteViewModel.nextAcFanSpeed(AcFanSpeed.MED))
         assertEquals(AcFanSpeed.AUTO, RemoteViewModel.nextAcFanSpeed(AcFanSpeed.HIGH))
     }
+
+    @Test
+    fun wifiConnectErrorPrioritizesIrOnlyBrandOverBlankIp() {
+        val expectedAstronNotice = RemoteViewModel.irOnlyNotice(Brand.ASTRON)
+        assertEquals("IR mode required" to expectedAstronNotice, RemoteViewModel.wifiConnectError(Brand.ASTRON, ""))
+        assertEquals("IR mode required" to expectedAstronNotice, RemoteViewModel.wifiConnectError(Brand.ASTRON, "   "))
+        assertEquals("IR mode required" to expectedAstronNotice, RemoteViewModel.wifiConnectError(Brand.ASTRON, "192.168.1.50"))
+
+        listOf(Brand.SAMSUNG, Brand.TCL_GOOGLE_TV, Brand.SONY, Brand.GENERIC_ANDROID_TV).forEach { wifiBrand ->
+            assertEquals("Enter the TV address in Settings" to "", RemoteViewModel.wifiConnectError(wifiBrand, ""))
+            assertEquals("Enter the TV address in Settings" to "", RemoteViewModel.wifiConnectError(wifiBrand, "   "))
+            assertEquals(null, RemoteViewModel.wifiConnectError(wifiBrand, "192.168.1.50"))
+            assertEquals(null, RemoteViewModel.wifiConnectError(wifiBrand, " 192.168.1.50 "))
+        }
+    }
 }
