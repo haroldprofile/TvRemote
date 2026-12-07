@@ -1,5 +1,6 @@
 package com.harold.tvremote
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,26 +40,31 @@ fun RemoteTab(vm: RemoteViewModel) {
     ) {
         vm.updateInfo?.let { info ->
             val bannerShape = RoundedCornerShape(16.dp)
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Accent.copy(alpha = 0.18f), bannerShape)
                     .border(1.dp, BorderSubtle, bannerShape)
                     .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    "Version ${info.version} is ready",
-                    color = TextMain,
-                    modifier = Modifier.weight(1f)
-                )
-                Key3D(
-                    if (vm.busy) "Updating..." else "Update",
-                    Modifier.width(110.dp),
-                    base = Accent,
-                    faceHeight = 40.dp,
-                    fontSize = 14.sp
-                ) { if (!vm.busy) vm.installUpdate() }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Version ${info.version} is ready",
+                        color = TextMain,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Key3D(
+                        if (vm.busy) "Updating..." else "Update",
+                        Modifier.width(110.dp),
+                        base = Accent,
+                        faceHeight = 40.dp,
+                        fontSize = 14.sp
+                    ) { if (!vm.busy) vm.installUpdate() }
+                }
+                AnimatedVisibility(visible = vm.busy) {
+                    UpdateProgressIndicator(vm.updateText)
+                }
             }
         }
 

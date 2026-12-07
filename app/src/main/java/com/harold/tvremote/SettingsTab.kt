@@ -41,6 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -177,7 +180,7 @@ fun SettingsTab(vm: RemoteViewModel) {
 }
 
 @Composable
-private fun UpdateProgressIndicator(updateText: String) {
+fun UpdateProgressIndicator(updateText: String) {
     val transition = rememberInfiniteTransition(label = "updateProgress")
     val sweep by transition.animateFloat(
         initialValue = 0f,
@@ -188,8 +191,17 @@ private fun UpdateProgressIndicator(updateText: String) {
         ),
         label = "updateSweep"
     )
+    val ringAngle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "updateRing"
+    )
     val pulse by transition.animateFloat(
-        initialValue = 0.65f,
+        initialValue = 0.6f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 700, easing = LinearEasing),
@@ -197,12 +209,28 @@ private fun UpdateProgressIndicator(updateText: String) {
         ),
         label = "updatePulse"
     )
+    val bounce by transition.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 550, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "updateBounce"
+    )
     val trackColor = KeyBase
     val fillColor = Accent.copy(alpha = pulse)
-    val phaseText = if (updateText.startsWith("Downloading", ignoreCase = true)) {
-        "Downloading update APK..."
-    } else {
-        "Checking GitHub releases..."
+    val dimColor = TextDim
+    val activeStep = when {
+        updateText.contains("installer", ignoreCase = true) ||
+            updateText.contains("allow installs", ignoreCase = true) -> 2
+        updateText.startsWith("Downloading", ignoreCase = true) -> 1
+        else -> 0
+    }
+    val phaseText = when (activeStep) {
+        2 -> "Preparing package installer..."
+        1 -> "Downloading update APK..."
+        else -> "Checking GitHub releases..."
     }
 
     Column(
@@ -211,9 +239,97 @@ private fun UpdateProgressIndicator(updateText: String) {
             .background(PanelElevated, RoundedCornerShape(14.dp))
             .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
             .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(phaseText, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Canvas(modifier = Modifier.size(30.dp)) {
+                val strokeWidth = 3.dp.toPx()
+                drawCircle(
+                    color = trackColor,
+                    style = Stroke(width = strokeWidth)
+                )
+                drawArc(
+                    color = fillColor,
+                    startAngle = ringAngle - 90f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                // Gently bouncing download arrow inside the spinning ring.
+                val cx = size.width / 2f
+                val cy = size.height / 2f + bounce * 1.5f
+                val shaftTop = cy - size.height * 0.16f
+                val shaftBottom = cy + size.height * 0.14f
+                drawLine(
+                    color = fillColor,
+                    start = Offset(cx, shaftTop),
+                    end = Offset(cx, shaftBottom),
+                    strokeWidth = 2.2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                val arrow = Path().apply {
+                    moveTo(cx - size.width * 0.14f, cy + size.height * 0.03f)
+                    lineTo(cx, shaftBottom + size.height * 0.04f)
+                    lineTo(cx + size.width * 0.14f, cy + size.height * 0.03f)
+                }
+                drawPath(
+                    path = arrow,
+                    color = fillColor,
+                    style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(phaseText, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (updateText.isNotBlank()) {
+                    Text(updateText, color = dimColor, fontSize = 11.sp)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf("Check", "Download", "Install").forEachIndexed { idx, label ->
+                val active = idx == activeStep
+                val done = idx < activeStep
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            when {
+                                active -> Accent.copy(alpha = 0.25f)
+                                done -> Good.copy(alpha = 0.18f)
+                                else -> trackColor.copy(alpha = 0.55f)
+                            },
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            1.dp,
+                            when {
+                                active -> Accent
+                                done -> Good
+                                else -> BorderSubtle
+                            },
+                            RoundedCornerShape(8.dp)
+                        )
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        color = if (active || done) TextMain else dimColor,
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
