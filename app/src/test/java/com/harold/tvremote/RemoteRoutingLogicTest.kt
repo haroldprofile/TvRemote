@@ -121,4 +121,31 @@ class RemoteRoutingLogicTest {
             assertEquals(null, RemoteViewModel.wifiConnectError(wifiBrand, " 192.168.1.50 "))
         }
     }
+
+    @Test
+    fun matchedTemplateMaterializesSavedDeviceAndPreservesCategoryRouting() {
+        val tclRca = IrDatabase.brandGroupsFor(ApplianceCategory.TV)
+            .first { it.first == "TCL" }
+            .second
+            .first { p -> p.actions.values.any { it is IrFrameSpec.Standard && it.encoding == IrEncoding.RCA_56 } }
+
+        val customRemote = IrSetupHelpers.buildCustomIrRemoteForProfile(tclRca)
+        val savedDevice = SavedDevice(
+            id = SavedDevice.irId(customRemote.id),
+            name = customRemote.name,
+            type = SavedDeviceType.CUSTOM_IR,
+            irRemoteId = customRemote.id,
+            lastUsedMs = 1234L
+        )
+        val updatedDevices = SavedDeviceCodec.upsert(emptyList(), savedDevice)
+        assertEquals(1, updatedDevices.size)
+        assertEquals(SavedDeviceType.CUSTOM_IR, updatedDevices.single().type)
+        assertEquals(customRemote.id, updatedDevices.single().irRemoteId)
+        assertEquals(tclRca, RemoteViewModel.resolveIrProfile(ApplianceCategory.TV, tclRca.id))
+        // Saving a TV template does not alter AC default routing
+        assertEquals(
+            IrDatabase.defaultProfile(ApplianceCategory.AIR_CONDITIONER),
+            RemoteViewModel.resolveIrProfile(ApplianceCategory.AIR_CONDITIONER, tclRca.id)
+        )
+    }
 }

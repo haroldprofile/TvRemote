@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,16 +125,11 @@ fun MyDevicePanel(vm: RemoteViewModel) {
                             }
                         }
                     }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(PanelElevated, RoundedCornerShape(16.dp))
-                            .border(
-                                width = if (isActive) 1.5.dp else 1.dp,
-                                color = if (isActive) Accent else BorderSubtle,
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .padding(12.dp),
+                    Card3D(
+                        cornerRadius = 16.dp,
+                        elevated = true,
+                        accentBorder = if (isActive) Accent else null,
+                        contentPadding = PaddingValues(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -141,15 +137,9 @@ fun MyDevicePanel(vm: RemoteViewModel) {
                                 Text(device.name, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(subtitle, color = TextDim, fontSize = 12.sp)
                             }
-                            Text(
+                            Badge3D(
                                 text = device.type.label,
-                                color = if (isActive) Accent else TextDim,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .background(Panel, RoundedCornerShape(50))
-                                    .border(1.dp, BorderSubtle, RoundedCornerShape(50))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                tone = if (isActive) Accent else TextDim
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

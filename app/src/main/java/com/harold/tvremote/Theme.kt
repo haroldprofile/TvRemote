@@ -99,6 +99,20 @@ val TextDim: Color
 val BorderSubtle: Color
     @Composable @ReadOnlyComposable get() = LocalTvPalette.current.borderSubtle
 
+val RimHighlight: Color
+    @Composable @ReadOnlyComposable get() = if (LocalTvPalette.current.isDark) {
+        Color.White.copy(alpha = 0.16f)
+    } else {
+        Color.White.copy(alpha = 0.85f)
+    }
+
+val DepthShadow: Color
+    @Composable @ReadOnlyComposable get() = if (LocalTvPalette.current.isDark) {
+        Color(0xFF0E121D)
+    } else {
+        Color(0xFFBCC8DC)
+    }
+
 @Composable
 fun TvTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

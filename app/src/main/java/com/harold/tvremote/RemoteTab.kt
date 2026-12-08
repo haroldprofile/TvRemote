@@ -1,11 +1,10 @@
 package com.harold.tvremote
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,13 +38,11 @@ fun RemoteTab(vm: RemoteViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         vm.updateInfo?.let { info ->
-            val bannerShape = RoundedCornerShape(16.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Accent.copy(alpha = 0.18f), bannerShape)
-                    .border(1.dp, BorderSubtle, bannerShape)
-                    .padding(12.dp),
+            Card3D(
+                cornerRadius = 16.dp,
+                elevated = true,
+                accentBorder = Accent,
+                contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,22 +147,27 @@ private fun IrHeaderCard(vm: RemoteViewModel) {
         )
     }
 
-    val cardShape = RoundedCornerShape(20.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, cardShape)
-            .border(1.dp, BorderSubtle, cardShape)
-            .padding(12.dp),
+    Card3D(
+        cornerRadius = 20.dp,
+        elevated = true,
+        contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Badge3D(
+                    text = if (activeCustom != null) "Custom IR" else vm.irCategory.label,
+                    tone = Accent
+                )
                 Text(
                     text = if (activeCustom != null) {
-                        "${activeCustom.name} · Custom IR"
+                        activeCustom.name
                     } else {
-                        "${vm.irProfile.brand} · ${vm.irCategory.label}"
+                        vm.irProfile.brand
                     },
                     color = TextMain,
                     fontSize = 15.sp,
@@ -181,13 +183,21 @@ private fun IrHeaderCard(vm: RemoteViewModel) {
                     fontSize = 12.sp
                 )
             }
-            Key3D(
-                label = "Replicate IR",
-                modifier = Modifier.width(104.dp),
-                base = Accent,
-                faceHeight = 36.dp,
-                fontSize = 12.sp
-            ) { showBuilder = true }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Key3D(
+                    label = if (activeCustom != null) "Setup" else "Switch template",
+                    modifier = Modifier.width(120.dp),
+                    base = Accent,
+                    faceHeight = 36.dp,
+                    fontSize = 12.sp
+                ) { vm.openIrSetup(if (activeCustom != null) null else vm.irCategory) }
+                Key3D(
+                    label = "Replicate IR",
+                    modifier = Modifier.width(120.dp),
+                    faceHeight = 34.dp,
+                    fontSize = 12.sp
+                ) { showBuilder = true }
+            }
         }
         if (activeCustom != null) {
             Key3D(
@@ -220,13 +230,9 @@ private fun IrHeaderCard(vm: RemoteViewModel) {
 @Composable
 private fun CustomIrRemoteGrid(vm: RemoteViewModel, remote: CustomIrRemote) {
     val cols = remote.columns.coerceIn(1, 4)
-    val cardShape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, cardShape)
-            .border(1.dp, BorderSubtle, cardShape)
-            .padding(14.dp),
+    Card3D(
+        cornerRadius = 24.dp,
+        contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (remote.buttons.isEmpty()) {
@@ -254,13 +260,9 @@ private fun CustomIrRemoteGrid(vm: RemoteViewModel, remote: CustomIrRemote) {
 
 @Composable
 private fun DPad(vm: RemoteViewModel) {
-    val dpadShape = RoundedCornerShape(32.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, dpadShape)
-            .border(1.dp, BorderSubtle, dpadShape)
-            .padding(14.dp),
+    Card3D(
+        cornerRadius = 32.dp,
+        contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -298,17 +300,20 @@ private fun DPad(vm: RemoteViewModel) {
 
 @Composable
 private fun Rocker(title: String, modifier: Modifier, onUp: () -> Unit, onDown: () -> Unit) {
-    val rockerShape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = modifier
-            .background(Panel, rockerShape)
-            .border(1.dp, BorderSubtle, rockerShape)
-            .padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Card3D(
+        modifier = modifier,
+        cornerRadius = 24.dp,
+        contentPadding = PaddingValues(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Key3D("+", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp, onClick = onUp)
-        Text(title, color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = title,
+            color = TextDim,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
         Key3D("−", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp, onClick = onDown)
     }
 }

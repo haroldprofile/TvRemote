@@ -150,32 +150,34 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                 }
             },
             bottomBar = {
-                Column {
-                    HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
-                    NavigationBar(containerColor = Panel) {
-                        tabs.forEachIndexed { index, label ->
-                            val selected = tab == index
-                            val iconTint = if (selected) Accent else TextDim
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { tab = index },
-                                icon = { NavTabIcon(index = index, tint = iconTint) },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                if (vm.irSetupState == null) {
+                    Column {
+                        HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+                        NavigationBar(containerColor = Panel) {
+                            tabs.forEachIndexed { index, label ->
+                                val selected = tab == index
+                                val iconTint = if (selected) Accent else TextDim
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { tab = index },
+                                    icon = { NavTabIcon(index = index, tint = iconTint) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        indicatorColor = Accent.copy(alpha = 0.28f),
+                                        selectedIconColor = Accent,
+                                        unselectedIconColor = TextDim,
+                                        selectedTextColor = TextMain,
+                                        unselectedTextColor = TextDim
                                     )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = Accent.copy(alpha = 0.28f),
-                                    selectedIconColor = Accent,
-                                    unselectedIconColor = TextDim,
-                                    selectedTextColor = TextMain,
-                                    unselectedTextColor = TextDim
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -183,12 +185,16 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
         ) { padding ->
             if (vm.showPairing) PairingDialog(vm)
             Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-                when (tab) {
-                    0 -> RemoteTab(vm)
-                    1 -> MyDevicePanel(vm)
-                    2 -> TouchpadTab(vm)
-                    3 -> KeyboardTab(vm)
-                    else -> SettingsTab(vm)
+                if (vm.irSetupState != null) {
+                    IrSetupScreen(vm)
+                } else {
+                    when (tab) {
+                        0 -> RemoteTab(vm)
+                        1 -> MyDevicePanel(vm)
+                        2 -> TouchpadTab(vm)
+                        3 -> KeyboardTab(vm)
+                        else -> SettingsTab(vm)
+                    }
                 }
             }
         }
@@ -258,8 +264,8 @@ fun StatusBar(vm: RemoteViewModel) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(Panel)
-                .border(1.dp, BorderSubtle, RoundedCornerShape(50))
+                .background(Brush.verticalGradient(listOf(PanelElevated, Panel)))
+                .border(1.dp, RimHighlight, RoundedCornerShape(50))
                 .clickable { vm.connect() }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically

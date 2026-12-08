@@ -21,6 +21,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     private val ctx: Application = application
     private val mainHandler = Handler(Looper.getMainLooper())
     private val store = AppStore(application)
+    private val irDbInit = IrDatabase.init(application)
     private var client: TvController? = null
 
     var ip by mutableStateOf(store.ip)
@@ -80,6 +81,8 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     var irCategory by mutableStateOf(store.irCategory)
         private set
     var irProfile by mutableStateOf(resolveIrProfile(store.irCategory, store.irProfileFor(store.irCategory)))
+        private set
+    var irSetupState by mutableStateOf<IrSetupUiState?>(null)
         private set
     var acPowerOn by mutableStateOf(false)
         private set
@@ -345,6 +348,99 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         selectIrProfile(list[nextIdx])
     }
 
+    fun openIrSetup(initialCategory: ApplianceCategory? = null) {
+        irSetupState = if (initialCategory == null) {
+            IrSetupUiState(step = IrSetupStep.CATEGORY, category = irCategory)
+        } else {
+            IrSetupReducer.selectCategory(IrSetupUiState(), initialCategory)
+        }
+    }
+
+    fun closeIrSetup() {
+        irSetupState = null
+    }
+
+    fun selectIrSetupCategory(category: ApplianceCategory) {
+        val cur = irSetupState ?: return
+        irSetupState = IrSetupReducer.selectCategory(cur, category)
+    }
+
+    fun updateIrSetupSearch(query: String) {
+        val cur = irSetupState ?: return
+        irSetupState = IrSetupReducer.updateBrandSearch(cur, query)
+    }
+
+    fun selectIrSetupBrand(brandGroup: String) {
+        val cur = irSetupState ?: return
+        irSetupState = IrSetupReducer.selectBrand(cur, brandGroup)
+    }
+
+    fun stepIrSetupTemplate(delta: Int) {
+        val cur = irSetupState ?: return
+        irSetupState = IrSetupReducer.stepTemplate(cur, delta)
+    }
+
+    fun goBackIrSetup() {
+        val cur = irSetupState ?: return
+        irSetupState = IrSetupReducer.goBack(cur)
+    }
+
+    fun testIrProfileAction(profile: IrProfile, action: IrAction) {
+        thread(name = "usb-ir-setup-test") {
+            val controller = IrBlasterController(irTransmitter, profile)
+            val statefulAcActions = setOf(
+                IrAction.POWER,
+                IrAction.AC_POWER_TOGGLE,
+                IrAction.AC_TEMP_UP,
+                IrAction.AC_TEMP_DOWN,
+                IrAction.AC_MODE,
+                IrAction.AC_FAN
+            )
+            val res = if (profile.usesStatefulAc && action in statefulAcActions) {
+                controller.sendAcState(
+                    powerOn = true,
+                    tempC = if (action == IrAction.AC_TEMP_UP) 25 else AC_TEMP_DEFAULT,
+                    mode = AcMode.COOL,
+                    fanSpeed = AcFanSpeed.AUTO
+                )
+            } else {
+                controller.sendAction(action)
+            }
+            if (res is SendResult.Ok) Haptics.vibrateIrBlast(ctx)
+            val diag = hybridIr.usb.diagnostics()
+            mainHandler.post {
+                usbIrDiagnostics = diag
+                notice = when (res) {
+                    SendResult.Ok -> "Sent ${profile.brand} ${action.label} IR signal."
+                    is SendResult.NotSupported -> res.message
+                }
+            }
+        }
+    }
+
+    fun saveMatchedIrTemplate(profile: IrProfile, customName: String? = null): SavedDevice {
+        selectIrProfile(profile)
+        selectCustomIrRemote(null)
+        val remote = IrSetupHelpers.buildCustomIrRemoteForProfile(profile, customName)
+        val existingIdx = customIrRemotes.indexOfFirst { it.id == remote.id }
+        if (existingIdx >= 0) {
+            customIrRemotes[existingIdx] = remote
+        } else {
+            customIrRemotes.add(remote)
+        }
+        store.saveCustomIrRemotes(customIrRemotes.toList())
+        val saved = saveCustomIrAsDevice(remote, customName)
+        if (connectionMode != ConnectionMode.IR) {
+            disconnect()
+            connectionMode = ConnectionMode.IR
+            store.connectionMode = ConnectionMode.IR
+            connect()
+        }
+        irSetupState = null
+        notice = "Saved ${remote.name} (${profile.description}) to My Devices."
+        return saved
+    }
+
     private fun connectIr() {
         client?.close()
         client = null
@@ -555,12 +651,20 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             notice = "Switch Connection mode to IR Blaster first."
             return
         }
-        val result = if (irProfile.usesStatefulAc) {
-            controller.sendAcState(acPowerOn, acTempC, acMode, acFanSpeed)
-        } else {
-            controller.sendAction(fallbackAction)
+        val stateful = irProfile.usesStatefulAc
+        val powerOn = acPowerOn
+        val tempC = acTempC
+        val mode = acMode
+        val fanSpeed = acFanSpeed
+        thread(name = "ir-ac") {
+            val result = if (stateful) {
+                controller.sendAcState(powerOn, tempC, mode, fanSpeed)
+            } else {
+                controller.sendAction(fallbackAction)
+            }
+            if (result is SendResult.Ok) Haptics.vibrateIrBlast(ctx)
+            mainHandler.post { report(result) }
         }
-        report(result)
     }
 
     fun toggleAcPower() {
@@ -829,8 +933,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun sendCustomIrSignal(signal: IrSignal) {
-        val controller = IrBlasterController(irTransmitter, IrDatabase.defaultProfile(ApplianceCategory.TV))
-        report(controller.sendCustomSignal(signal))
+        thread(name = "ir-custom") {
+            val controller = IrBlasterController(irTransmitter, IrDatabase.defaultProfile(ApplianceCategory.TV))
+            val result = controller.sendCustomSignal(signal)
+            if (result is SendResult.Ok) Haptics.vibrateIrBlast(ctx)
+            mainHandler.post { report(result) }
+        }
     }
 
     fun sendCustomIrButton(button: CustomIrButton) {

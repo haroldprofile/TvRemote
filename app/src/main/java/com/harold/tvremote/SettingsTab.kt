@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -356,13 +357,9 @@ fun UpdateProgressIndicator(updateText: String) {
 
 @Composable
 private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    val cardShape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, cardShape)
-            .border(1.dp, BorderSubtle, cardShape)
-            .padding(16.dp),
+    Card3D(
+        cornerRadius = 24.dp,
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(title, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -392,7 +389,7 @@ private fun IrSections(vm: RemoteViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(PanelElevated, bannerShape)
-                .border(1.dp, BorderSubtle, bannerShape)
+                .border(1.dp, RimHighlight, bannerShape)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -430,7 +427,7 @@ private fun IrSections(vm: RemoteViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(PanelElevated, bannerShape)
-                .border(1.dp, BorderSubtle, bannerShape)
+                .border(1.dp, RimHighlight, bannerShape)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -479,136 +476,65 @@ private fun IrSections(vm: RemoteViewModel) {
             }
         }
 
-        Text("1. Choose appliance category", color = TextMain, fontWeight = FontWeight.SemiBold)
-        ApplianceCategory.values().toList().chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { category ->
-                    Key3D(
-                        label = category.label,
-                        modifier = Modifier.weight(1f),
-                        base = if (vm.irCategory == category) Accent else KeyBase,
-                        faceHeight = 46.dp,
-                        fontSize = 13.sp
-                    ) { vm.selectIrCategory(category) }
-                }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
-            }
-        }
-
-        var brandSearch by remember(vm.irCategory) { mutableStateOf("") }
-        val brandGroups = IrDatabase.brandGroupsFor(vm.irCategory)
-        val selectedGroupName = IrDatabase.brandGroupName(vm.irProfile.brand)
-        val filteredGroups = brandGroups.filter { (groupName, _) ->
-            brandSearch.isBlank() || groupName.contains(brandSearch.trim(), ignoreCase = true)
-        }
-        val activeBrandTemplates = brandGroups
-            .firstOrNull { it.first == selectedGroupName }
-            ?.second
-            ?.takeIf { it.size > 1 }
-            ?: IrDatabase.profilesFor(vm.irCategory)
-        val templateIdx = activeBrandTemplates.indexOfFirst { it.id == vm.irProfile.id }.coerceAtLeast(0)
-
-        Text("2. Select brand (${brandGroups.size} available)", color = TextMain, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(
-            value = brandSearch,
-            onValueChange = { brandSearch = it },
-            label = { Text("Search brand (e.g. TCL, Koppel, Asahi, Cignal)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (filteredGroups.isEmpty()) {
-            Text("No matching brand in ${vm.irCategory.label}.", color = TextDim, fontSize = 13.sp)
-        } else {
-            filteredGroups.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { (groupName, templates) ->
-                        val isSelected = groupName == selectedGroupName
-                        val label = if (templates.size > 1) "$groupName (${templates.size})" else groupName
-                        Key3D(
-                            label = label,
-                            modifier = Modifier.weight(1f),
-                            base = if (isSelected) Accent else KeyBase,
-                            faceHeight = 46.dp,
-                            fontSize = 13.sp
-                        ) { vm.selectIrProfile(templates.first()) }
-                    }
-                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
-                }
-            }
-        }
-
-        val secondaryTestAction = when (vm.irCategory) {
-            ApplianceCategory.AIR_CONDITIONER -> IrAction.AC_SWING
-            ApplianceCategory.FAN -> IrAction.FAN_SPEED
-            else -> IrAction.VOL_UP
-        }
-        val primaryTestAction = when (vm.irCategory) {
-            ApplianceCategory.FAN -> IrAction.FAN_POWER
-            else -> IrAction.POWER
-        }
-        val scopeLabel = if (activeBrandTemplates.size == IrDatabase.profilesFor(vm.irCategory).size) {
-            vm.irCategory.label
-        } else {
-            selectedGroupName
-        }
-
-        Text("3. Match remote template", color = TextMain, fontWeight = FontWeight.SemiBold)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PanelElevated, bannerShape)
-                .border(1.dp, BorderSubtle, bannerShape)
-                .padding(12.dp),
+        Card3D(
+            cornerRadius = 18.dp,
+            elevated = true,
+            contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "$scopeLabel — Template ${templateIdx + 1} of ${activeBrandTemplates.size}",
-                color = TextMain,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp
-            )
-            Text(
-                text = "${vm.irProfile.brand} · ${vm.irProfile.description}. Aim at your device and tap a test button. If it does not respond, tap Try next.",
-                color = TextDim,
-                fontSize = 12.sp
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Key3D(
-                    label = "Test ${primaryTestAction.label}",
-                    modifier = Modifier.weight(1f),
-                    base = Danger,
-                    faceHeight = 44.dp,
-                    fontSize = 13.sp
-                ) { vm.testIrMatcherAction(primaryTestAction) }
-                Key3D(
-                    label = "Test ${secondaryTestAction.label}",
-                    modifier = Modifier.weight(1f),
-                    base = Accent,
-                    faceHeight = 44.dp,
-                    fontSize = 13.sp
-                ) { vm.testIrMatcherAction(secondaryTestAction) }
-            }
-            if (activeBrandTemplates.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Key3D(
-                        label = "Previous",
-                        modifier = Modifier.weight(1f),
-                        faceHeight = 40.dp,
-                        fontSize = 13.sp
-                    ) {
-                        val prev = activeBrandTemplates[(templateIdx - 1 + activeBrandTemplates.size) % activeBrandTemplates.size]
-                        vm.selectIrProfile(prev)
-                    }
-                    Key3D(
-                        label = "No response — try next",
-                        modifier = Modifier.weight(1.4f),
-                        faceHeight = 40.dp,
-                        fontSize = 13.sp
-                    ) {
-                        val next = activeBrandTemplates[(templateIdx + 1) % activeBrandTemplates.size]
-                        vm.selectIrProfile(next)
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Badge3D(text = vm.irCategory.label, tone = Accent)
+                    Text(
+                        text = vm.irProfile.brand,
+                        color = TextMain,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    Text(
+                        text = vm.irProfile.description,
+                        color = TextDim,
+                        fontSize = 12.sp
+                    )
                 }
+                val totalProfiles = IrDatabase.profilesFor(vm.irCategory).size
+                val currentIndex = IrDatabase.profilesFor(vm.irCategory)
+                    .indexOfFirst { it.id == vm.irProfile.id }
+                    .coerceAtLeast(0)
+                Badge3D(text = "${currentIndex + 1} / $totalProfiles", tone = Accent)
+            }
+            Key3D(
+                label = "Setup IR remote",
+                modifier = Modifier.fillMaxWidth(),
+                base = Accent,
+                faceHeight = 48.dp,
+                fontSize = 15.sp
+            ) { vm.openIrSetup() }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Key3D(
+                    label = "Previous",
+                    modifier = Modifier.weight(1f),
+                    faceHeight = 40.dp,
+                    fontSize = 13.sp
+                ) { vm.stepIrTemplate(-1) }
+                Key3D(
+                    label = "Next",
+                    modifier = Modifier.weight(1f),
+                    faceHeight = 40.dp,
+                    fontSize = 13.sp
+                ) { vm.stepIrTemplate(1) }
+                val primaryAction = if (vm.irCategory == ApplianceCategory.FAN) IrAction.FAN_POWER else IrAction.POWER
+                Key3D(
+                    label = "Test",
+                    modifier = Modifier.weight(0.9f),
+                    base = Danger,
+                    faceHeight = 40.dp,
+                    fontSize = 13.sp
+                ) { vm.testIrMatcherAction(primaryAction) }
             }
         }
     }

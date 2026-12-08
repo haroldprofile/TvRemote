@@ -6,7 +6,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -18,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -93,5 +98,88 @@ fun Key3D(
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }
+    }
+}
+
+/**
+ * Elevated 3D panel surface with a subtle top-rim highlight, vertical surface gradient,
+ * and crisp bottom depth rim for cohesive modern 3D card styling.
+ */
+@Composable
+fun Card3D(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 24.dp,
+    elevated: Boolean = false,
+    accentBorder: Color? = null,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(10.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    val isDark = LocalTvPalette.current.isDark
+    val topColor = if (elevated) {
+        lerp(PanelElevated, Color.White, if (isDark) 0.06f else 0.35f)
+    } else {
+        lerp(Panel, Color.White, if (isDark) 0.04f else 0.20f)
+    }
+    val bottomColor = if (elevated) Panel else lerp(Panel, DepthShadow, if (isDark) 0.22f else 0.08f)
+    val rimBrush = Brush.verticalGradient(
+        listOf(
+            accentBorder ?: RimHighlight,
+            accentBorder?.copy(alpha = 0.45f) ?: BorderSubtle
+        )
+    )
+    val ledgeColor = lerp(bottomColor, Color.Black, if (isDark) 0.42f else 0.16f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ledgeColor, shape)
+            .padding(bottom = 3.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(topColor, bottomColor)), shape)
+                .border(1.dp, rimBrush, shape)
+                .padding(contentPadding),
+            verticalArrangement = verticalArrangement,
+            content = content
+        )
+    }
+}
+
+/**
+ * Compact tactile 3D status/count badge pill.
+ */
+@Composable
+fun Badge3D(
+    text: String,
+    modifier: Modifier = Modifier,
+    tone: Color = Accent,
+    textColor: Color? = null
+) {
+    val isDark = LocalTvPalette.current.isDark
+    val pillShape = RoundedCornerShape(50)
+    val bgTop = lerp(tone.copy(alpha = if (isDark) 0.26f else 0.16f), Color.White, 0.06f)
+    val bgBottom = tone.copy(alpha = if (isDark) 0.16f else 0.10f)
+    val resolvedTextColor = textColor ?: if (isDark) lerp(tone, Color.White, 0.45f) else lerp(tone, Color.Black, 0.20f)
+
+    Box(
+        modifier = modifier
+            .background(Brush.verticalGradient(listOf(bgTop, bgBottom)), pillShape)
+            .border(1.dp, tone.copy(alpha = 0.45f), pillShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = resolvedTextColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

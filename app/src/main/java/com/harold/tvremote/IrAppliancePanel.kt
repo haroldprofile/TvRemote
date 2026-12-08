@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,43 +31,38 @@ fun IrAppliancePanel(vm: RemoteViewModel) {
 
 @Composable
 private fun AcIrPanel(vm: RemoteViewModel) {
-    val cardShape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, cardShape)
-            .border(1.dp, BorderSubtle, cardShape)
-            .padding(16.dp),
+    Card3D(
+        cornerRadius = 24.dp,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PanelElevated, RoundedCornerShape(18.dp))
-                .border(1.dp, BorderSubtle, RoundedCornerShape(18.dp))
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Card3D(
+            cornerRadius = 18.dp,
+            elevated = true,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Badge3D(
+                        text = if (vm.acPowerOn) "Running" else "Standby",
+                        tone = if (vm.acPowerOn) Good else TextDim
+                    )
+                    Text(
+                        text = "Mode: ${vm.acMode.label}  ·  Fan: ${vm.acFanSpeed.label}",
+                        color = TextMain,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
                 Text(
-                    text = if (vm.acPowerOn) "Running" else "Standby",
-                    color = if (vm.acPowerOn) Good else TextDim,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Mode: ${vm.acMode.label}  ·  Fan: ${vm.acFanSpeed.label}",
-                    color = TextMain,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
+                    text = "${vm.acTempC}°C",
+                    color = Accent,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
-            Text(
-                text = "${vm.acTempC}°C",
-                color = Accent,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold
-            )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -91,7 +87,7 @@ private fun AcIrPanel(vm: RemoteViewModel) {
                 modifier = Modifier
                     .weight(0.8f)
                     .background(PanelElevated, RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+                    .border(1.dp, RimHighlight, RoundedCornerShape(16.dp))
                     .padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -114,13 +110,8 @@ private fun AcIrPanel(vm: RemoteViewModel) {
 
 @Composable
 private fun FanIrPanel(vm: RemoteViewModel) {
-    val cardShape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, cardShape)
-            .border(1.dp, BorderSubtle, cardShape)
-            .padding(16.dp),
+    Card3D(
+        cornerRadius = 24.dp,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -137,13 +128,8 @@ private fun FanIrPanel(vm: RemoteViewModel) {
 
 @Composable
 private fun AudioIrPanel(vm: RemoteViewModel) {
-    val cardShape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Panel, cardShape)
-            .border(1.dp, BorderSubtle, cardShape)
-            .padding(16.dp),
+    Card3D(
+        cornerRadius = 24.dp,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -177,13 +163,9 @@ private fun SetTopBoxIrPanel(vm: RemoteViewModel) {
             Key3D("Info", Modifier.weight(1f)) { vm.sendIrAction(IrAction.INFO) }
         }
 
-        val dpadShape = RoundedCornerShape(32.dp)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Panel, dpadShape)
-                .border(1.dp, BorderSubtle, dpadShape)
-                .padding(14.dp),
+        Card3D(
+            cornerRadius = 32.dp,
+            contentPadding = PaddingValues(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -219,20 +201,22 @@ private fun SetTopBoxIrPanel(vm: RemoteViewModel) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val rockerShape = RoundedCornerShape(24.dp)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(Panel, rockerShape)
-                    .border(1.dp, BorderSubtle, rockerShape)
-                    .padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Card3D(
+                modifier = Modifier.weight(1f),
+                cornerRadius = 24.dp,
+                contentPadding = PaddingValues(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Key3D("+", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp) {
                     vm.sendIrAction(IrAction.VOL_UP)
                 }
-                Text("Volume", color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Volume",
+                    color = TextDim,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
                 Key3D("−", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp) {
                     vm.sendIrAction(IrAction.VOL_DOWN)
                 }
@@ -251,19 +235,22 @@ private fun SetTopBoxIrPanel(vm: RemoteViewModel) {
                     vm.sendIrAction(IrAction.HOME)
                 }
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(Panel, rockerShape)
-                    .border(1.dp, BorderSubtle, rockerShape)
-                    .padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Card3D(
+                modifier = Modifier.weight(1f),
+                cornerRadius = 24.dp,
+                contentPadding = PaddingValues(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Key3D("+", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp) {
                     vm.sendIrAction(IrAction.CH_UP)
                 }
-                Text("Channel", color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Channel",
+                    color = TextDim,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
                 Key3D("−", Modifier.fillMaxWidth(), faceHeight = 52.dp, fontSize = 24.sp) {
                     vm.sendIrAction(IrAction.CH_DOWN)
                 }

@@ -284,7 +284,7 @@ fun IrReplicateDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Panel, RoundedCornerShape(14.dp))
-                        .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+                        .border(1.dp, RimHighlight, RoundedCornerShape(14.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -388,23 +388,39 @@ fun IrReplicateDialog(
                     IrInputMode.STANDARD -> {
                         val encodings = listOf(
                             IrEncoding.NEC,
+                            IrEncoding.NEC_EXT,
                             IrEncoding.SAMSUNG32,
                             IrEncoding.SONY_SIRC_12,
                             IrEncoding.RC5,
                             IrEncoding.RC6,
-                            IrEncoding.KASEIKYO
+                            IrEncoding.KASEIKYO,
+                            IrEncoding.RCA_56,
+                            IrEncoding.RCA_38
                         )
                         encodings.chunked(3).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 row.forEach { enc ->
+                                    val encLabel = when (enc) {
+                                        IrEncoding.NEC -> "NEC"
+                                        IrEncoding.NEC_EXT -> "NEC Ext"
+                                        IrEncoding.SAMSUNG32 -> "Samsung"
+                                        IrEncoding.SONY_SIRC_12 -> "Sony 12"
+                                        IrEncoding.RC5 -> "RC5"
+                                        IrEncoding.RC6 -> "RC6"
+                                        IrEncoding.KASEIKYO -> "Kaseikyo"
+                                        IrEncoding.RCA_56 -> "RCA 56k"
+                                        IrEncoding.RCA_38 -> "RCA 38k"
+                                        else -> enc.name
+                                    }
                                     Key3D(
-                                        label = enc.name.replace("_SIRC_12", ""),
+                                        label = encLabel,
                                         modifier = Modifier.weight(1f),
                                         base = if (stdEncoding == enc) Accent else KeyBase,
                                         faceHeight = 34.dp,
                                         fontSize = 11.sp
                                     ) { stdEncoding = enc }
                                 }
+                                repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
