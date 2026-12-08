@@ -159,4 +159,151 @@ class ElkSmartUsbProtocolTest {
         assertTrue("Expected at least 4 TCL templates", tclProfiles.size >= 4)
         assertEquals(tclProfiles.size, tclProfiles.map { it.id }.toSet().size)
     }
+
+    @Test
+    fun parseHandshakeResponseDetectsDeviceRevision() {
+        val d226Resp = byteArrayOf(
+            0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(),
+            0x02, 0xAA.toByte()
+        )
+        val d226 = ElkSmartUsbProtocol.parseHandshakeResponse(d226Resp)
+        assertEquals(ElkSmartDeviceType.D226, d226?.deviceType)
+        assertEquals(0x02AA, d226?.rawTypeId)
+        assertTrue(d226!!.revisionLabel.contains("D226"))
+
+        val d552Resp = byteArrayOf(
+            0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(),
+            0x70, 0x01
+        )
+        val d552 = ElkSmartUsbProtocol.parseHandshakeResponse(d552Resp)
+        assertEquals(ElkSmartDeviceType.D552, d552?.deviceType)
+        assertEquals(0x7001, d552?.rawTypeId)
+        assertTrue(d552!!.revisionLabel.contains("D552"))
+
+        val faEcho = byteArrayOf(0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte())
+        val pidFallback = ElkSmartUsbProtocol.parseHandshakeResponse(faEcho, productId = 0x02AA)
+        assertEquals(ElkSmartDeviceType.D226, pidFallback?.deviceType)
+
+        assertEquals(null, ElkSmartUsbProtocol.parseHandshakeResponse(byteArrayOf(0x00, 0x01, 0x02, 0x03)))
+    }
+
+    @Test
+    fun compressPulsesLiteralTicksNeverCollideWithDictionaryTokens() {
+        assertArrayEquals(byteArrayOf(0x02), ElkSmartUsbProtocol.encodeLiteralTick(16))
+        assertArrayEquals(byteArrayOf(0x02), ElkSmartUsbProtocol.encodeLiteralTick(32))
+
+        // 2 frequent pairs become dictionary 0x00 and 0x01; rare (16, 16) literal must emit >= 0x02.
+        val pattern = intArrayOf(
+            560, 560, 560, 560, 560, 560,
+            560, 1690, 560, 1690, 560, 1690,
+            16, 16
+        )
+        val compressed = ElkSmartUsbProtocol.compressPulses(pattern)
+        var sepIndex = -1
+        for (i in 0 until compressed.size - 2) {
+            if ((compressed[i].toInt() and 0xFF) == 0xFF &&
+                (compressed[i + 1].toInt() and 0xFF) == 0xFF &&
+                (compressed[i + 2].toInt() and 0xFF) == 0xFF
+            ) {
+                sepIndex = i
+                break
+            }
+        }
+        assertTrue(sepIndex > 0)
+        val body = compressed.copyOfRange(sepIndex + 3, compressed.size)
+        // Body: 3x pair0 (0x00), 3x pair1 (0x01), then literal (16, 16) encoded as (0x02, 0x02)
+        assertArrayEquals(
+            byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x02, 0x02),
+            body
+        )
+    }
+
+    @Test
+    fun huffmanRoundTripSingleSymbolAndMultiSymbolAndLargeWeights() {
+        // Single-symbol edge case (1-bit "0" codeword, MSB-first zero-padded)
+        val singleSmall = ByteArray(5) { 0x42 }
+        val hufSingleSmall = ElkSmartUsbProtocol.compressHuffman(singleSmall)
+        // Header: len=5 (05 00), symCount=1 (01), entry=(42, 05, 00), 5 zero bits => 1 byte (0x00)
+        assertArrayEquals(
+            byteArrayOf(0x05, 0x00, 0x01, 0x42, 0x05, 0x00, 0x00),
+            hufSingleSmall
+        )
+        assertArrayEquals(singleSmall, ElkSmartUsbProtocol.decompressHuffman(hufSingleSmall))
+
+        // Single-symbol with weight > 255
+        val singleLarge = ByteArray(300) { 0x7A }
+        val hufSingleLarge = ElkSmartUsbProtocol.compressHuffman(singleLarge)
+        assertArrayEquals(singleLarge, ElkSmartUsbProtocol.decompressHuffman(hufSingleLarge))
+
+        // Multi-symbol with weights > 255 (tests 16-bit LE weight encoding without lossy scaling)
+        val multiLarge = ByteArray(750) { idx ->
+            when {
+                idx < 400 -> 0x10
+                idx < 700 -> 0x20
+                else -> 0x30
+            }.toByte()
+        }
+        val hufMultiLarge = ElkSmartUsbProtocol.compressHuffman(multiLarge)
+        assertArrayEquals(multiLarge, ElkSmartUsbProtocol.decompressHuffman(hufMultiLarge))
+
+        // All 256 distinct byte values (symbolCount == 256 encoded as 0x00)
+        val all256 = ByteArray(512) { (it % 256).toByte() }
+        val hufAll256 = ElkSmartUsbProtocol.compressHuffman(all256)
+        assertEquals(0x00.toByte(), hufAll256[2])
+        assertArrayEquals(all256, ElkSmartUsbProtocol.decompressHuffman(hufAll256))
+    }
+
+    @Test
+    fun huffmanRoundTripMatchesWavZipAndBuildTransmitFramesSelectsByDeviceType() {
+        val nec = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.NEC, 0x0E, 0x10))
+        val wavZip = ElkSmartUsbProtocol.compressPulses(nec.pattern)
+        val huf = ElkSmartUsbProtocol.compressHuffman(wavZip)
+        assertArrayEquals(wavZip, ElkSmartUsbProtocol.decompressHuffman(huf))
+
+        val framesDefault = ElkSmartUsbProtocol.buildTransmitFrames(nec.frequencyHz, nec.pattern)
+        val framesD552 = ElkSmartUsbProtocol.buildTransmitFrames(nec.frequencyHz, nec.pattern, ElkSmartDeviceType.D552)
+        assertEquals(framesDefault.size, framesD552.size)
+        for (i in framesDefault.indices) {
+            assertArrayEquals(framesDefault[i], framesD552[i])
+        }
+
+        // D226 uses HufMZip payload after the 9-byte header (4 preamble + 3 freq + 2 len)
+        val framesD226 = ElkSmartUsbProtocol.buildTransmitFrames(nec.frequencyHz, nec.pattern, ElkSmartDeviceType.D226)
+        assertTrue(framesD226.isNotEmpty())
+        val rawStreamD226 = reassembleFrameStream(framesD226)
+        val expectedHeaderLen = ElkSmartUsbProtocol.encodeLength(huf.size)
+        assertEquals(expectedHeaderLen[0], rawStreamD226[7])
+        assertEquals(expectedHeaderLen[1], rawStreamD226[8])
+        val payloadD226 = rawStreamD226.copyOfRange(9, rawStreamD226.size)
+        assertArrayEquals(huf, payloadD226)
+        assertArrayEquals(wavZip, ElkSmartUsbProtocol.decompressHuffman(payloadD226))
+    }
+
+    @Test
+    fun buildTransmitFramesD226ChunksAt62WithValidChecksums() {
+        val longPattern = IntArray(220) { if (it % 2 == 0) 560 else 1690 }
+        for (i in 0 until 120 step 2) {
+            longPattern[i] = 320 + i * 24
+            longPattern[i + 1] = 480 + i * 32
+        }
+        val frames = ElkSmartUsbProtocol.buildTransmitFrames(38_000, longPattern, ElkSmartDeviceType.D226)
+        assertTrue("Expected multi-chunk D226 frame list", frames.size >= 2)
+        for (i in 0 until frames.size - 1) {
+            assertEquals(63, frames[i].size)
+            assertEquals(ElkSmartUsbProtocol.checksum62(frames[i], 0, 62), frames[i][62])
+        }
+        assertTrue(frames.last().size < 63)
+    }
+
+    private fun reassembleFrameStream(frames: List<ByteArray>): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        for (frame in frames) {
+            if (frame.size == 63) {
+                out.write(frame, 0, 62)
+            } else {
+                out.write(frame, 0, frame.size)
+            }
+        }
+        return out.toByteArray()
+    }
 }
