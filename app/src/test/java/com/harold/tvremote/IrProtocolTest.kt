@@ -69,8 +69,82 @@ class IrProtocolTest {
         val bytes = decodeLsbBitDurations(signal.pattern, startIndex = 2, bitCount = 32, expectedMark = 562, zeroSpace = 562, oneSpace = 1687)
         assertArrayEquals(intArrayOf(0x34, 0x12, 0x56, 0xA9), bytes)
 
+        // Independent 16-bit addresses like 0x0E0E (equal bytes) and 0xEAC7 (non-inverse pair)
+        val equalBytes = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.NEC_EXT, address = 0x0E0E, command = 0xD5))
+        assertArrayEquals(
+            intArrayOf(0x0E, 0x0E, 0xD5, 0x2A),
+            decodeLsbBitDurations(equalBytes.pattern, startIndex = 2, bitCount = 32, expectedMark = 562, zeroSpace = 562, oneSpace = 1687)
+        )
+
+        val asymmetricBytes = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.NEC_EXT, address = 0xEAC7, command = 0x17))
+        assertArrayEquals(
+            intArrayOf(0xC7, 0xEA, 0x17, 0xE8),
+            decodeLsbBitDurations(asymmetricBytes.pattern, startIndex = 2, bitCount = 32, expectedMark = 562, zeroSpace = 562, oneSpace = 1687)
+        )
+
         val standard = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.NEC, address = 0x1234, command = 0x56))
         assertNotEquals(standard, signal)
+    }
+
+    private fun decodeMsbBits(
+        pattern: IntArray,
+        startIndex: Int,
+        bitCount: Int,
+        expectedMark: Int,
+        zeroSpace: Int,
+        oneSpace: Int
+    ): Int {
+        var value = 0
+        for (bitIdx in 0 until bitCount) {
+            val mark = pattern[startIndex + bitIdx * 2]
+            val space = pattern[startIndex + bitIdx * 2 + 1]
+            assertEquals("Mark duration at MSB bit $bitIdx", expectedMark, mark)
+            val bit = when (space) {
+                zeroSpace -> 0
+                oneSpace -> 1
+                else -> throw AssertionError("Unexpected space duration $space at MSB bit $bitIdx")
+            }
+            value = (value shl 1) or bit
+        }
+        return value
+    }
+
+    @Test
+    fun rca56EncodesAt56kHzMsbFirstWithInverseAndRepeatGap() {
+        val single = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.RCA_56, address = 0x05, command = 0x54, repeats = 1))
+        assertEquals(56_000, single.frequencyHz)
+        assertEquals(51, single.pattern.size)
+        assertTrue(single.pattern.all { it > 0 })
+        assertEquals(4000, single.pattern[0])
+        assertEquals(4000, single.pattern[1])
+        assertEquals(500, single.pattern.last())
+
+        val payload24 = decodeMsbBits(
+            pattern = single.pattern,
+            startIndex = 2,
+            bitCount = 24,
+            expectedMark = 500,
+            zeroSpace = 1000,
+            oneSpace = 2000
+        )
+        assertEquals(0x554AABu, payload24.toUInt())
+
+        val repeated = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.RCA_56, address = 0x0F, command = 0x2A, repeats = 2))
+        assertEquals(56_000, repeated.frequencyHz)
+        assertEquals(51 * 2 + 1, repeated.pattern.size)
+        assertEquals(8_000, repeated.pattern[51])
+        assertEquals(4000, repeated.pattern[52])
+        assertEquals(4000, repeated.pattern[53])
+        assertEquals(500, repeated.pattern.last())
+    }
+
+    @Test
+    fun rca38EncodesAt38kHzWithIdenticalTimingStructure() {
+        val rca38 = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.RCA_38, address = 0x0E, command = 0x2A, repeats = 1))
+        val rca56 = IrProtocol.encode(IrFrameSpec.Standard(IrEncoding.RCA_56, address = 0x0E, command = 0x2A, repeats = 1))
+        assertEquals(38_000, rca38.frequencyHz)
+        assertEquals(51, rca38.pattern.size)
+        assertArrayEquals(rca56.pattern, rca38.pattern)
     }
 
     @Test
@@ -253,5 +327,16 @@ class IrProtocolTest {
             IrProtocol.buildAcStateSignal("ac_lg", true, AC_TEMP_DEFAULT, AcMode.COOL, speed)
         }.toSet()
         assertEquals(AcFanSpeed.values().size, fanSignals.size)
+
+        // Diverse stateful AC profile IDs produce distinct signals
+        val acIds = listOf(
+            "ac_carrier", "ac_daikin", "ac_lg", "ac_samsung", "ac_midea", "ac_panasonic", "ac_tcl",
+            "ac_koppel", "ac_condura", "ac_kolin", "ac_gree", "ac_haier",
+            "ac_carrier_condura_t2", "ac_carrier_condura_t4", "ac_daikin_t2", "ac_daikin_t4"
+        )
+        val distinctAcSignals = acIds.map { id ->
+            IrProtocol.buildAcStateSignal(id, true, AC_TEMP_DEFAULT, AcMode.COOL, AcFanSpeed.AUTO)
+        }.toSet()
+        assertEquals(acIds.size, distinctAcSignals.size)
     }
 }

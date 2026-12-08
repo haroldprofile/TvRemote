@@ -205,7 +205,45 @@ class IrDatabaseAndControllerTest {
                 "Duplicate IrFrameSpec in ${profile.id}: $collisions",
                 collisions.isEmpty()
             )
+
+            // Also verify zero bit-width overflows and zero encoded IrSignal collisions
+            val encodedSignals = mutableMapOf<IrSignal, IrAction>()
+            profile.actions.forEach { (action, spec) ->
+                if (spec is IrFrameSpec.Standard) {
+                    val (maxAddr, maxCmd) = when (spec.encoding) {
+                        IrEncoding.NEC -> 0xFF to 0xFF
+                        IrEncoding.NEC_EXT -> 0xFFFF to 0xFF
+                        IrEncoding.SAMSUNG32 -> 0xFF to 0xFF
+                        IrEncoding.SONY_SIRC_12 -> 0x1F to 0x7F
+                        IrEncoding.SONY_SIRC_15 -> 0xFF to 0x7F
+                        IrEncoding.SONY_SIRC_20 -> 0x1FFF to 0x7F
+                        IrEncoding.RC5 -> 0x1F to 0x3F
+                        IrEncoding.RC6 -> 0xFF to 0xFF
+                        IrEncoding.KASEIKYO -> 0xFFFF to 0xFF
+                        IrEncoding.RCA_56 -> 0x0F to 0xFF
+                        IrEncoding.RCA_38 -> 0x0F to 0xFF
+                    }
+                    assertTrue(
+                        "${profile.id}/${action.name} address ${spec.address} overflows ${spec.encoding} (0..$maxAddr)",
+                        spec.address in 0..maxAddr
+                    )
+                    assertTrue(
+                        "${profile.id}/${action.name} command ${spec.command} overflows ${spec.encoding} (0..$maxCmd)",
+                        spec.command in 0..maxCmd
+                    )
+                }
+                val encoded = IrProtocol.encode(spec, toggle = false)
+                val prev = encodedSignals.put(encoded, action)
+                assertNull("Encoded IrSignal collision in ${profile.id}: ${action.name} vs $prev", prev)
+            }
         }
+
+        // All stateful AC profiles produce distinct state waveforms
+        val statefulAcs = IrDatabase.profilesFor(ApplianceCategory.AIR_CONDITIONER).filter { it.usesStatefulAc }
+        val acSignals = statefulAcs.map {
+            IrProtocol.buildAcStateSignal(it.id, true, AC_TEMP_DEFAULT, AcMode.COOL, AcFanSpeed.AUTO)
+        }.toSet()
+        assertEquals("Stateful AC signal collision across templates", statefulAcs.size, acSignals.size)
     }
 
     @Test
@@ -241,13 +279,73 @@ class IrDatabaseAndControllerTest {
 
     @Test
     fun brandGroupsAndExpandedPhGlobalTemplatesAreUnique() {
-        val allIds = ApplianceCategory.values().flatMap { IrDatabase.profilesFor(it) }.map { it.id }
+        val allProfiles = ApplianceCategory.values().flatMap { IrDatabase.profilesFor(it) }
+        val allIds = allProfiles.map { it.id }
         assertEquals("Duplicate IrProfile IDs found", allIds.size, allIds.toSet().size)
+        assertTrue("Expected >= 250 templates in ir_database.json, got ${allProfiles.size}", allProfiles.size >= 250)
+
+        // All 36 legacy IDs from SPEC §4.2.B must remain present
+        val legacyIds = listOf(
+            "tv_tcl", "tv_samsung", "tv_coocaa", "tv_devant", "tv_astron", "tv_sony", "tv_philips",
+            "tv_generic", "tv_sharp", "tv_xiaomi",
+            "ac_carrier", "ac_daikin", "ac_lg", "ac_samsung", "ac_midea", "ac_panasonic", "ac_tcl",
+            "ac_koppel", "ac_condura", "ac_kolin", "ac_gree", "ac_haier",
+            "fan_asahi", "fan_standard", "fan_kdk", "fan_dowell",
+            "audio_samsung", "audio_sony", "audio_lg", "audio_konzert",
+            "stb_cignal", "stb_skycable", "stb_dtv", "stb_affordabox", "stb_tvplus", "stb_gsat"
+        )
+        legacyIds.forEach { id ->
+            assertNotNull("Missing legacy profile ID: $id", IrDatabase.findProfile(id))
+        }
+
+        // Preserve category defaults
+        assertEquals("tv_tcl", IrDatabase.defaultProfile(ApplianceCategory.TV).id)
+        assertEquals("ac_carrier", IrDatabase.defaultProfile(ApplianceCategory.AIR_CONDITIONER).id)
+        assertEquals("fan_asahi", IrDatabase.defaultProfile(ApplianceCategory.FAN).id)
+        assertEquals("audio_samsung", IrDatabase.defaultProfile(ApplianceCategory.AUDIO).id)
+        assertEquals("stb_cignal", IrDatabase.defaultProfile(ApplianceCategory.SET_TOP_BOX).id)
 
         val tvGroups = IrDatabase.brandGroupsFor(ApplianceCategory.TV).toMap()
-        assertTrue((tvGroups["TCL"]?.size ?: 0) >= 4)
-        assertTrue((tvGroups["Samsung"]?.size ?: 0) >= 2)
-        assertTrue((tvGroups["Hisense"]?.size ?: 0) >= 2)
+        val tclProfiles = tvGroups["TCL"].orEmpty()
+        assertTrue("Expected >= 24 TCL TV templates, got ${tclProfiles.size}", tclProfiles.size >= 24)
+        val tclEncodings = tclProfiles.flatMap { p ->
+            p.actions.values.filterIsInstance<IrFrameSpec.Standard>().map { it.encoding }
+        }.toSet()
+        assertTrue(tclEncodings.containsAll(listOf(
+            IrEncoding.NEC,
+            IrEncoding.NEC_EXT,
+            IrEncoding.RCA_56,
+            IrEncoding.RCA_38,
+            IrEncoding.RC6,
+            IrEncoding.RC5
+        )))
+
+        assertTrue((tvGroups["Samsung"]?.size ?: 0) >= 10)
+        assertTrue((tvGroups["LG"]?.size ?: 0) >= 10)
+        assertTrue((tvGroups["Sony"]?.size ?: 0) >= 10)
+        assertTrue((tvGroups["Philips"]?.size ?: 0) >= 10)
+        assertTrue((tvGroups["Hisense"]?.size ?: 0) >= 10)
+        assertTrue((tvGroups["Coocaa"]?.size ?: 0) >= 8)
+        assertTrue((tvGroups["Skyworth"]?.size ?: 0) >= 8)
+        assertTrue((tvGroups["Devant"]?.size ?: 0) >= 8)
+        assertTrue((tvGroups["Astron"]?.size ?: 0) >= 8)
+
+        val acGroups = IrDatabase.brandGroupsFor(ApplianceCategory.AIR_CONDITIONER).toMap()
+        assertTrue((acGroups["Carrier / Condura"]?.size ?: 0) >= 8)
+        assertTrue((acGroups["Daikin"]?.size ?: 0) >= 8)
+        assertTrue((acGroups["Midea / Koppel"]?.size ?: 0) >= 8)
+
+        val fanGroups = IrDatabase.brandGroupsFor(ApplianceCategory.FAN).toMap()
+        assertTrue((fanGroups["Asahi"]?.size ?: 0) >= 8)
+        assertTrue((fanGroups["Standard / Hanabishi"]?.size ?: 0) >= 8)
+
+        val audioGroups = IrDatabase.brandGroupsFor(ApplianceCategory.AUDIO).toMap()
+        assertTrue((audioGroups["Samsung Soundbar"]?.size ?: 0) >= 8)
+        assertTrue((audioGroups["Konzert / Platinum"]?.size ?: 0) >= 8)
+
+        val stbGroups = IrDatabase.brandGroupsFor(ApplianceCategory.SET_TOP_BOX).toMap()
+        assertTrue((stbGroups["Cignal TV"]?.size ?: 0) >= 8)
+        assertTrue((stbGroups["SkyCable"]?.size ?: 0) >= 8)
         assertNotNull(IrDatabase.findProfile("tv_sharp"))
         assertNotNull(IrDatabase.findProfile("tv_xiaomi"))
         assertNotNull(IrDatabase.findProfile("ac_koppel"))
@@ -258,5 +356,45 @@ class IrDatabaseAndControllerTest {
         assertNotNull(IrDatabase.findProfile("stb_affordabox"))
         assertNotNull(IrDatabase.findProfile("stb_tvplus"))
         assertNotNull(IrDatabase.findProfile("stb_gsat"))
+    }
+
+    @Test
+    fun jsonParserSupportsRawSpecsPerActionOverridesAndNullAcProtocol() {
+        val sampleJson = """
+            {
+              "schemaVersion": 1,
+              "license": "CC0-1.0",
+              "profiles": [
+                {
+                  "id": "tv_custom_mix",
+                  "brand": "Mix (Template 1)",
+                  "brandGroup": "Mix",
+                  "category": "TV",
+                  "description": "Mixed standard and raw actions",
+                  "encoding": "NEC",
+                  "address": 14,
+                  "repeats": 1,
+                  "acProtocol": null,
+                  "actions": {
+                    "POWER": { "cmd": 213 },
+                    "HOME": { "encoding": "RCA_56", "addr": 15, "cmd": 90, "repeats": 2 },
+                    "MUTE": { "raw": { "freq": 38000, "pattern": [9000, 4500, 562, 562, 562] } }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = IrDatabase.parseJson(sampleJson)
+        val profile = parsed.profiles.single()
+        assertEquals("tv_custom_mix", profile.id)
+        assertNull(profile.acProtocol)
+        assertFalse(profile.usesStatefulAc)
+        assertEquals(IrFrameSpec.Standard(IrEncoding.NEC, 14, 213, 1), profile.actions[IrAction.POWER])
+        assertEquals(IrFrameSpec.Standard(IrEncoding.RCA_56, 15, 90, 2), profile.actions[IrAction.HOME])
+        assertEquals(
+            IrFrameSpec.Raw(38_000, intArrayOf(9000, 4500, 562, 562, 562)),
+            profile.actions[IrAction.MUTE]
+        )
+        assertEquals("Mix", parsed.brandGroupsById["tv_custom_mix"])
     }
 }

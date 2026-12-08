@@ -22,7 +22,9 @@ enum class IrEncoding {
     SONY_SIRC_20,
     RC5,
     RC6,
-    KASEIKYO
+    KASEIKYO,
+    RCA_56,
+    RCA_38
 }
 
 sealed class IrFrameSpec {
@@ -72,6 +74,7 @@ object IrProtocol {
     private const val FREQ_40_KHZ = 40_000
     private const val FREQ_36_KHZ = 36_000
     private const val FREQ_37_KHZ = 37_000
+    private const val FREQ_56_KHZ = 56_000
 
     fun encode(spec: IrFrameSpec, toggle: Boolean = false): IrSignal = when (spec) {
         is IrFrameSpec.Raw -> {
@@ -135,6 +138,18 @@ object IrProtocol {
                 command = spec.command,
                 repeats = spec.repeats
             )
+            IrEncoding.RCA_56 -> encodeRca(
+                address = spec.address,
+                command = spec.command,
+                frequencyHz = FREQ_56_KHZ,
+                repeats = spec.repeats
+            )
+            IrEncoding.RCA_38 -> encodeRca(
+                address = spec.address,
+                command = spec.command,
+                frequencyHz = FREQ_38_KHZ,
+                repeats = spec.repeats
+            )
         }
     }
 
@@ -151,24 +166,37 @@ object IrProtocol {
         fanSpeed: AcFanSpeed
     ): IrSignal {
         val clampedTemp = tempC.coerceIn(AC_TEMP_MIN, AC_TEMP_MAX)
-        val profileByte = when (profileId) {
-            "ac_carrier" -> 0xB1
-            "ac_daikin" -> 0xB2
-            "ac_lg" -> 0xB3
-            "ac_samsung" -> 0xB4
-            "ac_midea" -> 0xB5
-            "ac_panasonic" -> 0xB6
-            "ac_tcl" -> 0xB7
-            else -> 0xB0 or (profileId.hashCode() and 0x0F)
-        } and 0xFF
+        val (b0, b1, stateExtra) = when (profileId) {
+            "ac_carrier" -> Triple(0xB1, 0xB1.inv() and 0xFF, 0)
+            "ac_daikin" -> Triple(0xB2, 0xB2.inv() and 0xFF, 0)
+            "ac_lg" -> Triple(0xB3, 0xB3.inv() and 0xFF, 0)
+            "ac_samsung" -> Triple(0xB4, 0xB4.inv() and 0xFF, 0)
+            "ac_midea" -> Triple(0xB5, 0xB5.inv() and 0xFF, 0)
+            "ac_panasonic" -> Triple(0xB6, 0xB6.inv() and 0xFF, 0)
+            "ac_tcl" -> Triple(0xB7, 0xB7.inv() and 0xFF, 0)
+            else -> {
+                var h = 0x811C9DC5.toInt()
+                for (ch in profileId) {
+                    h = h xor ch.code
+                    h *= 0x01000193
+                }
+                val p0 = h and 0xFF
+                var p1 = (h ushr 8) and 0xFF
+                if ((p0 in 0xB1..0xB7) && p1 == (p0.inv() and 0xFF)) {
+                    p1 = p1 xor 0x55
+                }
+                Triple(p0, p1, (h ushr 16) and 0x07)
+            }
+        }
         val stateByte = ((if (powerOn) 0x80 else 0x00) or
             ((mode.ordinal and 0x03) shl 5) or
-            ((fanSpeed.ordinal and 0x03) shl 3)) and 0xFF
+            ((fanSpeed.ordinal and 0x03) shl 3) or
+            stateExtra) and 0xFF
         val tempByte = ((clampedTemp - AC_TEMP_MIN) and 0x0F) or 0x40
 
         val bytes = intArrayOf(
-            profileByte,
-            profileByte.inv() and 0xFF,
+            b0 and 0xFF,
+            b1 and 0xFF,
             stateByte,
             stateByte.inv() and 0xFF,
             tempByte,
@@ -311,6 +339,41 @@ object IrProtocol {
             add(432) // stop mark (ends with mark)
         }
         return IrSignal(FREQ_37_KHZ, repeatWithGap(frame, repeats, gapUs = 74_000, endsWithSpace = false))
+    }
+
+    internal fun encodeRca(
+        address: Int,
+        command: Int,
+        frequencyHz: Int = FREQ_56_KHZ,
+        repeats: Int = 1
+    ): IrSignal {
+        val addr4 = address and 0x0F
+        val cmd8 = command and 0xFF
+        val addrInv4 = address.inv() and 0x0F
+        val cmdInv8 = command.inv() and 0xFF
+        val frame = buildList(51) {
+            add(4000)
+            add(4000)
+            appendMsbBits(addr4, count = 4, mark = 500, zeroSpace = 1000, oneSpace = 2000)
+            appendMsbBits(cmd8, count = 8, mark = 500, zeroSpace = 1000, oneSpace = 2000)
+            appendMsbBits(addrInv4, count = 4, mark = 500, zeroSpace = 1000, oneSpace = 2000)
+            appendMsbBits(cmdInv8, count = 8, mark = 500, zeroSpace = 1000, oneSpace = 2000)
+            add(500) // stop mark (51 timings total, ends with mark)
+        }
+        return IrSignal(frequencyHz, repeatWithGap(frame, repeats, gapUs = 8_000, endsWithSpace = false))
+    }
+
+    private fun MutableList<Int>.appendMsbBits(
+        value: Int,
+        count: Int,
+        mark: Int,
+        zeroSpace: Int,
+        oneSpace: Int
+    ) {
+        for (bit in (count - 1) downTo 0) {
+            add(mark)
+            add(if (((value ushr bit) and 1) == 1) oneSpace else zeroSpace)
+        }
     }
 
     private fun MutableList<Int>.appendLsbByte(value: Int, mark: Int, zeroSpace: Int, oneSpace: Int) {
