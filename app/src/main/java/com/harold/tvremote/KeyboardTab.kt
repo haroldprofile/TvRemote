@@ -307,7 +307,7 @@ private fun modifierKey(
     val base = if (isOn) Accent else KeyBase
     Key3D(
         label,
-        Modifier.weight(1f),
+        Modifier,
         base = base,
         faceHeight = 42.dp,
         fontSize = 13.sp,
@@ -315,7 +315,7 @@ private fun modifierKey(
     )
 }
 
-/** A row of QWERTY keys, each with equal weight. */
+/** A row of QWERTY keys, each with equal width. */
 @Composable
 private fun keyRow(
     keys: List<String>,
@@ -323,10 +323,9 @@ private fun keyRow(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         keys.forEachIndexed { index, key ->
-            val keyWeight = if (key == "Space") 3f else 1f
             Key3D(
                 key,
-                Modifier.weight(keyWeight),
+                Modifier,
                 faceHeight = 42.dp,
                 fontSize = 13.sp,
                 onClick = { onKey(key) }
