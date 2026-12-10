@@ -121,13 +121,14 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(0) }
     val view = LocalView.current
 
-    // Force landscape + hide system UI when Keyboard or Touchpad tab is active.
+    // Hide system UI when Keyboard or Touchpad tab is active. Touchpad allows free rotation; keyboard stays landscape.
     SideEffect {
         val activity = view.context as? Activity
         if (activity == null) return@SideEffect
         val isKbOrTouchpad = tab == 2 || tab == 3
         val targetOrientation = when {
-            isKbOrTouchpad -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            tab == 2 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED  // Touchpad: allow portrait/landscape rotation
+            tab == 3 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE    // Keyboard: keep landscape
             vm.rotateUi180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
