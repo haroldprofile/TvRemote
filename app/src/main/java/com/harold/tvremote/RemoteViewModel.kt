@@ -62,6 +62,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     /** When true, the left mouse button stays held so dragging across the pad moves/drags content. */
     var dragLock by mutableStateOf(false)
         private set
+    /** True when the Keyboard or Touchpad tab is active (full-screen landscape mode). */
+    var isFullScreen by mutableStateOf(false)
+        private set
+    /** True when the Fn function layer is active on the virtual keyboard. */
+    var fnLayer by mutableStateOf(false)
+        private set
     var pairingError by mutableStateOf("")
         private set
 
@@ -686,6 +692,14 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             val bt = client as? BluetoothHidController
             bt?.mouseUp()
         }
+    }
+
+    fun setFullScreen(value: Boolean) {
+        isFullScreen = value
+    }
+
+    fun toggleFnLayer() {
+        fnLayer = !fnLayer
     }
 
     fun mouseDown(buttonMask: Int) {

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
@@ -118,86 +119,141 @@ private val tabs = listOf(
 @Composable
 fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    // ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT rotates the entire Android window,
-    // keyboard, dialogs, and system bars natively — keep LocalRotateUi180 false to avoid double-flip.
-    CompositionLocalProvider(LocalRotateUi180 provides false) {
+    val view = LocalView.current
+
+    // Force landscape + hide system UI when Keyboard or Touchpad tab is active.
+    SideEffect {
+        val activity = view.context as? Activity
+        if (activity == null) return@SideEffect
+        val isKbOrTouchpad = tab == 2 || tab == 3
+        val targetOrientation = when {
+            isKbOrTouchpad -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            vm.rotateUi180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        if (activity.requestedOrientation != targetOrientation) {
+            activity.requestedOrientation = targetOrientation
+        }
+        val controller = WindowCompat.getInsetsController(activity.window, view)
+        if (isKbOrTouchpad) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    if (tab == 2 || tab == 3) {
+        // Full-screen immersive keyboard / touchpad (landscape).
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
+            modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgTop, BgBottom))),
+            contentAlignment = Alignment.TopStart
         ) {
-            Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                Column {
-                    StatusBar(vm)
-                    if (vm.notice.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 2.dp)
-                                .background(PanelElevated, RoundedCornerShape(14.dp))
-                                .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = vm.notice,
-                                color = Warn,
-                                fontSize = 13.sp
-                            )
-                        }
+            if (vm.showPairing) PairingDialog(vm)
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (tab == 2) "Touchpad" else "Keyboard",
+                        color = TextMain,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { tab = 0 }) {
+                        Text("Exit", color = Accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            },
-            bottomBar = {
-                if (vm.irSetupState == null) {
-                    Column {
-                        HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
-                        NavigationBar(containerColor = Panel) {
-                            tabs.forEachIndexed { index, label ->
-                                val selected = tab == index
-                                val iconTint = if (selected) Accent else TextDim
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { tab = index },
-                                    icon = { NavTabIcon(index = index, tint = iconTint) },
-                                    label = {
-                                        Text(
-                                            text = label,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        indicatorColor = Accent.copy(alpha = 0.28f),
-                                        selectedIconColor = Accent,
-                                        unselectedIconColor = TextDim,
-                                        selectedTextColor = TextMain,
-                                        unselectedTextColor = TextDim
+                when (tab) {
+                    2 -> TouchpadTabFullScreen(vm)
+                    3 -> KeyboardTabFullScreen(vm)
+                    else -> Box(Modifier.fillMaxSize())
+                }
+            }
+        }
+    } else {
+        CompositionLocalProvider(LocalRotateUi180 provides false) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
+            ) {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    topBar = {
+                        Column {
+                            StatusBar(vm)
+                            if (vm.notice.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 2.dp)
+                                        .background(PanelElevated, RoundedCornerShape(14.dp))
+                                        .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = vm.notice,
+                                        color = Warn,
+                                        fontSize = 13.sp
                                     )
-                                )
+                                }
+                            }
+                        }
+                    },
+                    bottomBar = {
+                        if (vm.irSetupState == null) {
+                            Column {
+                                HorizontalDivider(thickness = 1.dp, color = BorderSubtle)
+                                NavigationBar(containerColor = Panel) {
+                                    tabs.forEachIndexed { index, label ->
+                                        val selected = tab == index
+                                        val iconTint = if (selected) Accent else TextDim
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = { tab = index },
+                                            icon = { NavTabIcon(index = index, tint = iconTint) },
+                                            label = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                indicatorColor = Accent.copy(alpha = 0.28f),
+                                                selectedIconColor = Accent,
+                                                unselectedIconColor = TextDim,
+                                                selectedTextColor = TextMain,
+                                                unselectedTextColor = TextDim
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ) { padding ->
+                    if (vm.showPairing) PairingDialog(vm)
+                    Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                        if (vm.irSetupState != null) {
+                            IrSetupScreen(vm)
+                        } else {
+                            when (tab) {
+                                0 -> RemoteTab(vm)
+                                1 -> MyDevicePanel(vm)
+                                2 -> TouchpadTab(vm)
+                                3 -> KeyboardTab(vm)
+                                else -> SettingsTab(vm)
                             }
                         }
                     }
                 }
             }
-        ) { padding ->
-            if (vm.showPairing) PairingDialog(vm)
-            Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-                if (vm.irSetupState != null) {
-                    IrSetupScreen(vm)
-                } else {
-                    when (tab) {
-                        0 -> RemoteTab(vm)
-                        1 -> MyDevicePanel(vm)
-                        2 -> TouchpadTab(vm)
-                        3 -> KeyboardTab(vm)
-                        else -> SettingsTab(vm)
-                    }
-                }
-            }
-        }
         }
     }
 }
