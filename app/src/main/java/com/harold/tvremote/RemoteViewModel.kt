@@ -64,7 +64,6 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         private set
     /** True when the Keyboard or Touchpad tab is active (full-screen landscape mode). */
     var isFullScreen by mutableStateOf(false)
-        private set
     /** True when the Fn function layer is active on the virtual keyboard. */
     var fnLayer by mutableStateOf(false)
         private set
@@ -692,10 +691,6 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             val bt = client as? BluetoothHidController
             bt?.mouseUp()
         }
-    }
-
-    fun setFullScreen(value: Boolean) {
-        isFullScreen = value
     }
 
     fun toggleFnLayer() {
