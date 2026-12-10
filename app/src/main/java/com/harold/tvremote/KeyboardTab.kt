@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -155,19 +156,19 @@ fun KeyboardTab(vm: RemoteViewModel) {
                 keyRow(listOf("⇥", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\")) { key ->
                     when (key) {
                         "⇥" -> vm.sendPcKey(PcKey.TAB)
-                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                        else -> vm.sendChar(if (shiftOn) key.first() else key.lowercase().first())
                     }
                 }
                 keyRow(listOf("A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "↵")) { key ->
                     when (key) {
                         "↵" -> vm.key(RemoteKey.ENTER)
-                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                        else -> vm.sendChar(if (shiftOn) key.first() else key.lowercase().first())
                     }
                 }
                 keyRow(listOf("⇧", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "⇧")) { key ->
                     when (key) {
                         "⇧" -> vm.toggleModifier(PcKey.SHIFT)
-                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                        else -> vm.sendChar(if (shiftOn) key.first() else key.lowercase().first())
                     }
                 }
                 keyRow(listOf("Ctrl", "Win", "Alt", "Space")) { key ->
@@ -256,10 +257,10 @@ fun KeyboardTab(vm: RemoteViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Keyboard shortcuts", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                shortcutRow(listOf(PcKey.CTRL_C, PcKey.CTRL_V, PcKey.CTRL_X, PcKey.CTRL_A))
-                shortcutRow(listOf(PcKey.CTRL_Z, PcKey.CTRL_S, PcKey.CTRL_P, PcKey.CTRL_F))
-                shortcutRow(listOf(PcKey.ALT_TAB, PcKey.WIN_D, PcKey.WIN_L, PcKey.WIN_E))
-                shortcutRow(listOf(PcKey.WIN_SHIFT_S, PcKey.PAGE_UP, PcKey.PAGE_DOWN, PcKey.ESCAPE))
+                shortcutRow(vm, listOf(PcKey.CTRL_C, PcKey.CTRL_V, PcKey.CTRL_X, PcKey.CTRL_A))
+                shortcutRow(vm, listOf(PcKey.CTRL_Z, PcKey.CTRL_S, PcKey.CTRL_P, PcKey.CTRL_F))
+                shortcutRow(vm, listOf(PcKey.ALT_TAB, PcKey.WIN_D, PcKey.WIN_L, PcKey.WIN_E))
+                shortcutRow(vm, listOf(PcKey.WIN_SHIFT_S, PcKey.PAGE_UP, PcKey.PAGE_DOWN, PcKey.ESCAPE))
             }
         }
 
@@ -323,10 +324,10 @@ private fun keyRow(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         keys.forEachIndexed { index, key ->
-            val weight = if (key == "Space") 3f else 1f
+            val keyWeight = if (key == "Space") 3f else 1f
             Key3D(
                 key,
-                Modifier.weight(weight),
+                Modifier.weight(keyWeight),
                 faceHeight = 42.dp,
                 fontSize = 13.sp,
                 onClick = { onKey(key) }
@@ -337,7 +338,7 @@ private fun keyRow(
 
 /** A row of shortcut keys styled as accent actions. */
 @Composable
-private fun shortcutRow(keys: List<PcKey>) {
+private fun shortcutRow(vm: RemoteViewModel, keys: List<PcKey>) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         keys.forEach { k ->
             Key3D(

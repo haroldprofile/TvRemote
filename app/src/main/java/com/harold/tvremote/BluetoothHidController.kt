@@ -157,9 +157,10 @@ class BluetoothHidController(
     }
 
     /** Sends a modifier + key combination, then releases everything. */
-    fun sendCombo(modifier: Int, usage: Int) {
+    fun sendCombo(modifier: Int, usage: Int): SendResult {
         pressKey(modifier, usage)
         releaseKeys()
+        return SendResult.Ok
     }
 
     /** Presses and holds a mouse button without releasing. */
