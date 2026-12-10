@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
@@ -58,7 +57,7 @@ fun TouchpadTabFullScreen(vm: RemoteViewModel) {
                         value = vm.dpi,
                         onValueChange = { vm.dpi = it },
                         valueRange = 0.5f..3.0f,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
                     )
                     Text("${(vm.dpi * 100).roundToInt()}%", color = TextDim, fontSize = 14.sp, modifier = Modifier.width(40.dp))
                 }
@@ -67,7 +66,7 @@ fun TouchpadTabFullScreen(vm: RemoteViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Drag lock (hold left button while moving)", color = TextDim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("Drag lock (hold left button while moving)", color = TextDim, fontSize = 14.sp, modifier = Modifier)
                     Switch(checked = vm.dragLock, onCheckedChange = { vm.toggleDragLock() })
                 }
             }
@@ -76,7 +75,6 @@ fun TouchpadTabFullScreen(vm: RemoteViewModel) {
         // ----- Trackpad -----
         Box(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(PanelElevated, Panel)), padShape)
                 .border(1.dp, BorderSubtle, padShape)
@@ -168,13 +166,13 @@ fun TouchpadTabFullScreen(vm: RemoteViewModel) {
 
         // ----- Mouse buttons -----
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            mouseBtn("Left click", HidKeyMap.MOUSE_LEFT, weight = 1.2f) {
+            mouseBtn("Left click", HidKeyMap.MOUSE_LEFT) {
                 vm.mouseClick(HidKeyMap.MOUSE_LEFT)
             }
-            mouseBtn("Middle", HidKeyMap.MOUSE_MIDDLE, weight = 0.8f) {
+            mouseBtn("Middle", HidKeyMap.MOUSE_MIDDLE) {
                 vm.mouseClick(HidKeyMap.MOUSE_MIDDLE)
             }
-            mouseBtn("Right click", HidKeyMap.MOUSE_RIGHT, weight = 1.2f) {
+            mouseBtn("Right click", HidKeyMap.MOUSE_RIGHT) {
                 vm.mouseClick(HidKeyMap.MOUSE_RIGHT)
             }
         }
@@ -195,10 +193,10 @@ fun TouchpadTabFullScreen(vm: RemoteViewModel) {
 
 /** Mouse button key. */
 @Composable
-private fun mouseBtn(label: String, buttonMask: Int, weight: Float = 1f, onClick: () -> Unit) {
+private fun mouseBtn(label: String, buttonMask: Int, onClick: () -> Unit) {
     Key3D(
         label,
-        Modifier.weight(weight),
+        Modifier,
         faceHeight = 46.dp,
         fontSize = 13.sp,
         onClick = onClick
@@ -210,7 +208,7 @@ private fun mouseBtn(label: String, buttonMask: Int, weight: Float = 1f, onClick
 private fun scrollBtn(label: String, onClick: () -> Unit) {
     Key3D(
         label,
-        Modifier.weight(1f),
+        Modifier,
         faceHeight = 44.dp,
         fontSize = 13.sp,
         onClick = onClick
@@ -222,7 +220,7 @@ private fun scrollBtn(label: String, onClick: () -> Unit) {
 private fun mediaKey(label: String, onClick: () -> Unit) {
     Key3D(
         label,
-        Modifier.weight(1f),
+        Modifier,
         faceHeight = 46.dp,
         fontSize = 14.sp,
         onClick = onClick
