@@ -59,7 +59,6 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         private set
     /** Mouse cursor sensitivity multiplier applied to move deltas (0.5f - 3.0f). */
     var dpi by mutableStateOf(1.5f)
-        private set
     /** When true, the left mouse button stays held so dragging across the pad moves/drags content. */
     var dragLock by mutableStateOf(false)
         private set
@@ -679,10 +678,6 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         val action = HidKeyMap.forChar(c) ?: return
         val combined = activeModifierBits or action.modifier
         report(bt.sendCombo(combined, action.usage))
-    }
-
-    fun setDpi(value: Float) {
-        dpi = value.coerceIn(0.5f, 3.0f)
     }
 
     fun toggleDragLock() {

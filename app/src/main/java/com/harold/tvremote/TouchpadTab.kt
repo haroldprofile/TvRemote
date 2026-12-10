@@ -73,7 +73,7 @@ fun TouchpadTab(vm: RemoteViewModel) {
                     Text("DPI sensitivity", color = TextMain, fontSize = 14.sp)
                     Slider(
                         value = vm.dpi,
-                        onValueChange = { vm.setDpi(it) },
+                        onValueChange = { vm.dpi = it },
                         valueRange = 0.5f..3.0f,
                         onValueChangeFinished = { },
                         modifier = Modifier.weight(1f)
