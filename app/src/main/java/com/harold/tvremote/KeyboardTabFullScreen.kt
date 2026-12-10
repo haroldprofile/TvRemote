@@ -5,9 +5,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,25 +125,25 @@ fun KeyboardTabFullScreen(vm: RemoteViewModel) {
                 keyRow(listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "⌫")) { key ->
                     when (key) {
                         "⌫" -> vm.sendPcKey(PcKey.BACKSPACE)
-                        else -> vm.sendChar(key.first())
+                        else -> vm.sendChar(key.first().toChar())
                     }
                 }
                 keyRow(listOf("⇥", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\")) { key ->
                     when (key) {
                         "⇥" -> vm.sendPcKey(PcKey.TAB)
-                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first().toChar())
                     }
                 }
                 keyRow(listOf("A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "↵")) { key ->
                     when (key) {
                         "↵" -> vm.key(RemoteKey.ENTER)
-                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first().toChar())
                     }
                 }
                 keyRow(listOf("⇧", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "⇧")) { key ->
                     when (key) {
                         "⇧" -> vm.toggleModifier(PcKey.SHIFT)
-                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first().toChar())
                     }
                 }
                 keyRow(listOf("Ctrl", "Win", "Alt", "Space")) { key ->
@@ -197,10 +200,10 @@ fun KeyboardTabFullScreen(vm: RemoteViewModel) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("Keyboard shortcuts", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            shortcutRow(listOf(PcKey.CTRL_C, PcKey.CTRL_V, PcKey.CTRL_X, PcKey.CTRL_A))
-            shortcutRow(listOf(PcKey.CTRL_Z, PcKey.CTRL_S, PcKey.CTRL_P, PcKey.CTRL_F))
-            shortcutRow(listOf(PcKey.ALT_TAB, PcKey.WIN_D, PcKey.WIN_L, PcKey.WIN_E))
-            shortcutRow(listOf(PcKey.WIN_SHIFT_S, PcKey.PAGE_UP, PcKey.PAGE_DOWN, PcKey.ESCAPE))
+            shortcutRow(vm, listOf(PcKey.CTRL_C, PcKey.CTRL_V, PcKey.CTRL_X, PcKey.CTRL_A))
+            shortcutRow(vm, listOf(PcKey.CTRL_Z, PcKey.CTRL_S, PcKey.CTRL_P, PcKey.CTRL_F))
+            shortcutRow(vm, listOf(PcKey.ALT_TAB, PcKey.WIN_D, PcKey.WIN_L, PcKey.WIN_E))
+            shortcutRow(vm, listOf(PcKey.WIN_SHIFT_S, PcKey.PAGE_UP, PcKey.PAGE_DOWN, PcKey.ESCAPE))
         }
     }
 }
@@ -269,7 +272,7 @@ private fun navKey(label: String, base: Color = KeyBase, weight: Float = 1f, onC
 
 /** Shortcut row (accent-styled). */
 @Composable
-private fun shortcutRow(keys: List<PcKey>) {
+private fun shortcutRow(vm: RemoteViewModel, keys: List<PcKey>) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         keys.forEach { k ->
             Key3D(
