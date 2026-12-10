@@ -14,13 +14,37 @@ enum class PcKey(val label: String) {
     DELETE("Del"),
     WIN("Win"),
     SPACE("Space"),
+    SHIFT("Shift"),
+    CTRL("Ctrl"),
+    ALT("Alt"),
     CTRL_C("Ctrl+C"),
     CTRL_V("Ctrl+V"),
+    CTRL_X("Ctrl+X"),
+    CTRL_S("Ctrl+S"),
+    CTRL_P("Ctrl+P"),
     CTRL_Z("Ctrl+Z"),
     CTRL_A("Ctrl+A"),
+    CTRL_F("Ctrl+F"),
     ALT_TAB("Alt+Tab"),
+    WIN_D("Win+D"),
+    WIN_L("Win+L"),
+    WIN_R("Win+R"),
+    WIN_E("Win+E"),
+    WIN_SHIFT_S("Win+Shift+S"),
     PAGE_UP("PgUp"),
-    PAGE_DOWN("PgDn")
+    PAGE_DOWN("PgDn"),
+    F1("F1"),
+    F2("F2"),
+    F3("F3"),
+    F4("F4"),
+    F5("F5"),
+    F6("F6"),
+    F7("F7"),
+    F8("F8"),
+    F9("F9"),
+    F10("F10"),
+    F11("F11"),
+    F12("F12")
 }
 
 /** Maps keys and characters to USB HID usages. Pure logic, no Bluetooth calls. */
@@ -68,14 +92,38 @@ object HidKeyMap {
         PcKey.BACKSPACE -> HidAction.Keyboard(0x2A)
         PcKey.DELETE -> HidAction.Keyboard(0x4C)
         PcKey.WIN -> HidAction.Keyboard(0x00, META)
+        PcKey.SHIFT -> HidAction.Keyboard(0x00, SHIFT)
+        PcKey.CTRL -> HidAction.Keyboard(0x00, CTRL)
+        PcKey.ALT -> HidAction.Keyboard(0x00, ALT)
         PcKey.SPACE -> HidAction.Keyboard(0x2C)
         PcKey.CTRL_C -> HidAction.Keyboard(0x06, CTRL)
         PcKey.CTRL_V -> HidAction.Keyboard(0x19, CTRL)
+        PcKey.CTRL_X -> HidAction.Keyboard(0x1B, CTRL)
+        PcKey.CTRL_S -> HidAction.Keyboard(0x1F, CTRL)
+        PcKey.CTRL_P -> HidAction.Keyboard(0x13, CTRL)
         PcKey.CTRL_Z -> HidAction.Keyboard(0x1D, CTRL)
         PcKey.CTRL_A -> HidAction.Keyboard(0x04, CTRL)
+        PcKey.CTRL_F -> HidAction.Keyboard(0x09, CTRL)
         PcKey.ALT_TAB -> HidAction.Keyboard(0x2B, ALT)
+        PcKey.WIN_D -> HidAction.Keyboard(0x07, META)   // 'd'
+        PcKey.WIN_L -> HidAction.Keyboard(0x0F, META)   // 'l'
+        PcKey.WIN_R -> HidAction.Keyboard(0x15, META)   // 'r'
+        PcKey.WIN_E -> HidAction.Keyboard(0x08, META)   // 'e'
+        PcKey.WIN_SHIFT_S -> HidAction.Keyboard(0x14, SHIFT or META)
         PcKey.PAGE_UP -> HidAction.Keyboard(0x4B)
         PcKey.PAGE_DOWN -> HidAction.Keyboard(0x4E)
+        PcKey.F1 -> HidAction.Keyboard(0x3A)
+        PcKey.F2 -> HidAction.Keyboard(0x3B)
+        PcKey.F3 -> HidAction.Keyboard(0x3C)
+        PcKey.F4 -> HidAction.Keyboard(0x3D)
+        PcKey.F5 -> HidAction.Keyboard(0x3E)
+        PcKey.F6 -> HidAction.Keyboard(0x3F)
+        PcKey.F7 -> HidAction.Keyboard(0x40)
+        PcKey.F8 -> HidAction.Keyboard(0x41)
+        PcKey.F9 -> HidAction.Keyboard(0x42)
+        PcKey.F10 -> HidAction.Keyboard(0x43)
+        PcKey.F11 -> HidAction.Keyboard(0x44)
+        PcKey.F12 -> HidAction.Keyboard(0x45)
     }
 
     /** Builds a 4-byte HID mouse report: [buttons, dx, dy, wheel]. */

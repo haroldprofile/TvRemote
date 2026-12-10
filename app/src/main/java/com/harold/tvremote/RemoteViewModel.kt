@@ -53,6 +53,15 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var btMouse by mutableStateOf(store.btMouse)
         private set
+    /** Currently held HID modifier bitmask (CTRL/SHIFT/ALT/WIN) for latching modifier keys. */
+    var activeModifierBits by mutableStateOf(0)
+        private set
+    /** Mouse cursor sensitivity multiplier applied to move deltas (0.5f - 3.0f). */
+    var dpi by mutableStateOf(1.5f)
+        private set
+    /** When true, the left mouse button stays held so dragging across the pad moves/drags content. */
+    var dragLock by mutableStateOf(false)
+        private set
     var pairingError by mutableStateOf("")
         private set
 
@@ -591,7 +600,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun sendText(text: String) = report(client?.sendText(text))
 
-    fun moveCursor(dx: Int, dy: Int) = report(client?.moveCursor(dx, dy))
+    fun moveCursor(dx: Int, dy: Int) = report(client?.moveCursor((dx * dpi).roundToInt(), (dy * dpi).roundToInt()))
 
     fun mouseClick(buttonMask: Int) {
         val bt = client as? BluetoothHidController
@@ -618,6 +627,90 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         report(bt.sendPcKey(key))
+    }
+
+    /** Toggles a latching modifier (Shift / Ctrl / Alt / Win) so it stays held for the next key. */
+    fun toggleModifier(key: PcKey) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) {
+            notice = "Modifier keys require Bluetooth mode connected to your PC or laptop."
+            return
+        }
+        val bit = when (key) {
+            PcKey.CTRL -> HidKeyMap.CTRL
+            PcKey.SHIFT -> HidKeyMap.SHIFT
+            PcKey.ALT -> HidKeyMap.ALT
+            PcKey.WIN -> HidKeyMap.META
+            else -> return
+        }
+        activeModifierBits = activeModifierBits xor bit
+        bt.pressKey(bit, 0)
+        bt.releaseKeys()
+    }
+
+    /** Releases all held modifier keys. */
+    fun releaseAllModifiers() {
+        activeModifierBits = 0
+        val bt = client as? BluetoothHidController
+        if (bt != null) {
+            bt.releaseKeys()
+        }
+    }
+
+    /** Sends a regular key combined with any currently latched modifiers. */
+    fun sendKeyWithModifiers(key: PcKey) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) {
+            notice = "${key.label} requires Bluetooth mode connected to your PC or laptop."
+            return
+        }
+        val action = HidKeyMap.forPcKey(key)
+        report(bt.sendCombo(activeModifierBits, action.usage))
+    }
+
+    /** Sends a character key combined with any currently latched modifiers (e.g. latched Shift => uppercase). */
+    fun sendChar(c: Char) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) {
+            notice = "Keyboard input requires Bluetooth mode connected to your PC or laptop."
+            return
+        }
+        val action = HidKeyMap.forChar(c) ?: return
+        val combined = activeModifierBits or action.modifier
+        report(bt.sendCombo(combined, action.usage))
+    }
+
+    fun setDpi(value: Float) {
+        dpi = value.coerceIn(0.5f, 3.0f)
+    }
+
+    fun toggleDragLock() {
+        dragLock = !dragLock
+        if (!dragLock) {
+            val bt = client as? BluetoothHidController
+            bt?.mouseUp()
+        }
+    }
+
+    fun mouseDown(buttonMask: Int) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) {
+            notice = "Mouse buttons require Bluetooth mode connected to your PC or TV."
+            return
+        }
+        bt.mouseDown(buttonMask)
+    }
+
+    fun mouseUp() {
+        val bt = client as? BluetoothHidController
+        if (bt == null) return
+        bt.mouseUp()
+    }
+
+    fun mouseDrag(buttonMask: Int, dx: Int, dy: Int) {
+        val bt = client as? BluetoothHidController
+        if (bt == null) return
+        bt.mouseDrag(buttonMask, (dx * dpi).roundToInt(), (dy * dpi).roundToInt())
     }
 
     fun launch(app: TvApp) = report(client?.launchApp(app.id))

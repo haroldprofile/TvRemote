@@ -4,8 +4,8 @@ plugins {
 }
 
 // The release workflow passes these in from the git tag (v1.2.0 -> 1.2.0).
-val vName = (project.findProperty("versionName") as String?) ?: "1.0.0"
-val vCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+val vName = (project.findProperty("versionName") as String?) ?: "1.6.0"
+val vCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 6
 
 android {
     namespace = "com.harold.tvremote"

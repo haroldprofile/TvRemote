@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +60,37 @@ fun TouchpadTab(vm: RemoteViewModel) {
             ) { cursorMode = false }
         }
 
+        if (isBluetooth) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Panel, RoundedCornerShape(20.dp))
+                    .border(1.dp, BorderSubtle, RoundedCornerShape(20.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("DPI sensitivity", color = TextMain, fontSize = 14.sp)
+                    Slider(
+                        value = vm.dpi,
+                        onValueChange = { vm.setDpi(it) },
+                        valueRange = 0.5f..3.0f,
+                        onValueChangeFinished = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("${(vm.dpi * 100).roundToInt()}%", color = TextDim, fontSize = 13.sp, modifier = Modifier.width(32.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Drag lock (hold left button while moving)", color = TextDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = vm.dragLock, onCheckedChange = { vm.toggleDragLock() })
+                }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -76,6 +110,12 @@ fun TouchpadTab(vm: RemoteViewModel) {
                         var accY = 0f
                         var scrollAcc = 0f
                         var maxPointers = 1
+                        var dragStarted = false
+
+                        if (cursorMode && isBluetooth && vm.dragLock) {
+                            vm.mouseDown(HidKeyMap.MOUSE_LEFT)
+                            dragStarted = true
+                        }
 
                         while (true) {
                             val event = awaitPointerEvent()
@@ -111,7 +151,13 @@ fun TouchpadTab(vm: RemoteViewModel) {
                                     if (cursorMode) {
                                         val ix = (dx * 1.5f).roundToInt()
                                         val iy = (dy * 1.5f).roundToInt()
-                                        if (ix != 0 || iy != 0) vm.moveCursor(ix, iy)
+                                        if (ix != 0 || iy != 0) {
+                                            if (vm.dragLock) {
+                                                vm.mouseDrag(HidKeyMap.MOUSE_LEFT, ix, iy)
+                                            } else {
+                                                vm.moveCursor(ix, iy)
+                                            }
+                                        }
                                     } else {
                                         accX += dx
                                         accY += dy
@@ -124,7 +170,9 @@ fun TouchpadTab(vm: RemoteViewModel) {
                             }
                         }
 
-                        if (!moved && maxPointers == 1) {
+                        if (dragStarted) {
+                            vm.mouseUp()
+                        } else if (!moved && maxPointers == 1) {
                             val elapsed = System.currentTimeMillis() - downTime
                             if (cursorMode && isBluetooth) {
                                 if (elapsed >= 450L) {

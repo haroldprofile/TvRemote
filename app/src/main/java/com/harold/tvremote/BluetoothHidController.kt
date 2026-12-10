@@ -144,6 +144,45 @@ class BluetoothHidController(
         }
     }
 
+    /** Presses and holds a keyboard key (modifier bits + usage) without releasing. */
+    fun pressKey(modifier: Int, usage: Int) {
+        if (!linked) return
+        report(1, byteArrayOf(modifier.toByte(), 0, usage.toByte(), 0, 0, 0, 0, 0))
+    }
+
+    /** Releases all currently held keyboard keys. */
+    fun releaseKeys() {
+        if (!linked) return
+        report(1, ByteArray(8))
+    }
+
+    /** Sends a modifier + key combination, then releases everything. */
+    fun sendCombo(modifier: Int, usage: Int) {
+        pressKey(modifier, usage)
+        releaseKeys()
+    }
+
+    /** Presses and holds a mouse button without releasing. */
+    fun mouseDown(buttonMask: Int) {
+        if (!withMouse) return
+        if (!linked) return
+        report(3, HidKeyMap.mouseReport(buttonMask, 0, 0, 0))
+    }
+
+    /** Releases all mouse buttons. */
+    fun mouseUp() {
+        if (!withMouse) return
+        if (!linked) return
+        report(3, HidKeyMap.mouseReport(0, 0, 0, 0))
+    }
+
+    /** Moves the cursor while holding the given mouse buttons (drag). */
+    fun mouseDrag(buttonMask: Int, dx: Int, dy: Int) {
+        if (!withMouse) return
+        if (!linked) return
+        report(3, HidKeyMap.mouseReport(buttonMask, dx, dy, 0))
+    }
+
     override fun sendKey(key: RemoteKey): SendResult {
         notConnected()?.let { return it }
         val action = HidKeyMap.forKey(key)

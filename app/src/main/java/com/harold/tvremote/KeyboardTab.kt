@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -33,6 +34,11 @@ fun KeyboardTab(vm: RemoteViewModel) {
     val isBluetooth = vm.connectionMode == ConnectionMode.BLUETOOTH
     val cardShape = RoundedCornerShape(24.dp)
 
+    val shiftOn = (vm.activeModifierBits and HidKeyMap.SHIFT) != 0
+    val ctrlOn = (vm.activeModifierBits and HidKeyMap.CTRL) != 0
+    val altOn = (vm.activeModifierBits and HidKeyMap.ALT) != 0
+    val winOn = (vm.activeModifierBits and HidKeyMap.META) != 0
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -40,6 +46,7 @@ fun KeyboardTab(vm: RemoteViewModel) {
             .padding(horizontal = 18.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // ----- Text input panel (existing live-typing feature) -----
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -100,6 +107,7 @@ fun KeyboardTab(vm: RemoteViewModel) {
         }
 
         if (isBluetooth) {
+            // ----- Modifier toggles (latching) -----
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -108,31 +116,154 @@ fun KeyboardTab(vm: RemoteViewModel) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("PC / Laptop keys", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Modifier keys (tap to hold / latch)", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(PcKey.ESCAPE, PcKey.TAB, PcKey.BACKSPACE, PcKey.DELETE).forEach { k ->
-                        Key3D(k.label, Modifier.weight(1f), faceHeight = 42.dp, fontSize = 13.sp) {
-                            vm.sendPcKey(k)
-                        }
-                    }
+                    modifierKey("Shift", HidKeyMap.SHIFT, shiftOn) { vm.toggleModifier(PcKey.SHIFT) }
+                    modifierKey("Ctrl", HidKeyMap.CTRL, ctrlOn) { vm.toggleModifier(PcKey.CTRL) }
+                    modifierKey("Alt", HidKeyMap.ALT, altOn) { vm.toggleModifier(PcKey.ALT) }
+                    modifierKey("Win", HidKeyMap.META, winOn) { vm.toggleModifier(PcKey.WIN) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(PcKey.WIN, PcKey.SPACE, PcKey.PAGE_UP, PcKey.PAGE_DOWN).forEach { k ->
-                        Key3D(k.label, Modifier.weight(1f), faceHeight = 42.dp, fontSize = 13.sp) {
-                            vm.sendPcKey(k)
-                        }
+                    Key3D("Release All", Modifier.weight(1f), base = Danger, faceHeight = 42.dp, fontSize = 13.sp) {
+                        vm.releaseAllModifiers()
+                    }
+                    Text(
+                        "Latched modifiers stay held until toggled off or Release All is tapped.",
+                        color = TextDim,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f).align(Alignment.CenterVertically)
+                    )
+                }
+            }
+
+            // ----- QWERTY keyboard -----
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Panel, cardShape)
+                    .border(1.dp, BorderSubtle, cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("QWERTY keyboard", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                keyRow(listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "⌫")) { key ->
+                    when (key) {
+                        "⌫" -> vm.sendPcKey(PcKey.BACKSPACE)
+                        else -> vm.sendChar(key.first())
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(PcKey.CTRL_C, PcKey.CTRL_V, PcKey.CTRL_Z, PcKey.ALT_TAB).forEach { k ->
-                        Key3D(k.label, Modifier.weight(1f), base = Accent, faceHeight = 42.dp, fontSize = 12.sp) {
-                            vm.sendPcKey(k)
+                keyRow(listOf("⇥", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\")) { key ->
+                    when (key) {
+                        "⇥" -> vm.sendPcKey(PcKey.TAB)
+                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                    }
+                }
+                keyRow(listOf("A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "↵")) { key ->
+                    when (key) {
+                        "↵" -> vm.key(RemoteKey.ENTER)
+                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                    }
+                }
+                keyRow(listOf("⇧", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "⇧")) { key ->
+                    when (key) {
+                        "⇧" -> vm.toggleModifier(PcKey.SHIFT)
+                        else -> vm.sendChar(if (shiftOn) key else key.lowercase().first())
+                    }
+                }
+                keyRow(listOf("Ctrl", "Win", "Alt", "Space")) { key ->
+                    when (key) {
+                        "Ctrl" -> vm.toggleModifier(PcKey.CTRL)
+                        "Win" -> vm.toggleModifier(PcKey.WIN)
+                        "Alt" -> vm.toggleModifier(PcKey.ALT)
+                        "Space" -> vm.sendChar(' ')
+                    }
+                }
+            }
+
+            // ----- Function keys -----
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Panel, cardShape)
+                    .border(1.dp, BorderSubtle, cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Function keys", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..12).forEach { f ->
+                        Key3D("F$f", Modifier.weight(1f), faceHeight = 40.dp, fontSize = 12.sp) {
+                            vm.sendPcKey(PcKey.valueOf("F$f"))
                         }
                     }
                 }
             }
+
+            // ----- Navigation & editing -----
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Panel, cardShape)
+                    .border(1.dp, BorderSubtle, cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Navigation", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Key3D("Esc", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 13.sp) {
+                        vm.sendPcKey(PcKey.ESCAPE)
+                    }
+                    Key3D("Tab", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 13.sp) {
+                        vm.sendPcKey(PcKey.TAB)
+                    }
+                    Key3D("Del", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 13.sp) {
+                        vm.sendPcKey(PcKey.DELETE)
+                    }
+                    Key3D("Enter", Modifier.weight(2f), base = Accent, faceHeight = 42.dp, fontSize = 13.sp) {
+                        vm.key(RemoteKey.ENTER)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Key3D("↑", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 16.sp) {
+                        vm.key(RemoteKey.UP)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Key3D("←", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 16.sp) {
+                        vm.key(RemoteKey.LEFT)
+                    }
+                    Key3D("↓", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 16.sp) {
+                        vm.key(RemoteKey.DOWN)
+                    }
+                    Key3D("→", Modifier.weight(1f), faceHeight = 42.dp, fontSize = 16.sp) {
+                        vm.key(RemoteKey.RIGHT)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Key3D("Space", Modifier.weight(3f), faceHeight = 42.dp, fontSize = 13.sp) {
+                        vm.sendChar(' ')
+                    }
+                }
+            }
+
+            // ----- Shortcuts grid -----
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Panel, cardShape)
+                    .border(1.dp, BorderSubtle, cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Keyboard shortcuts", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                shortcutRow(listOf(PcKey.CTRL_C, PcKey.CTRL_V, PcKey.CTRL_X, PcKey.CTRL_A))
+                shortcutRow(listOf(PcKey.CTRL_Z, PcKey.CTRL_S, PcKey.CTRL_P, PcKey.CTRL_F))
+                shortcutRow(listOf(PcKey.ALT_TAB, PcKey.WIN_D, PcKey.WIN_L, PcKey.WIN_E))
+                shortcutRow(listOf(PcKey.WIN_SHIFT_S, PcKey.PAGE_UP, PcKey.PAGE_DOWN, PcKey.ESCAPE))
+            }
         }
 
+        // ----- Number pad (existing) -----
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,6 +292,62 @@ fun KeyboardTab(vm: RemoteViewModel) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** A latch-style modifier key that shows an accented tone when active. */
+@Composable
+private fun modifierKey(
+    label: String,
+    modifierBit: Int,
+    isOn: Boolean,
+    onClick: () -> Unit
+) {
+    val base = if (isOn) Accent else KeyBase
+    Key3D(
+        label,
+        Modifier.weight(1f),
+        base = base,
+        faceHeight = 42.dp,
+        fontSize = 13.sp,
+        onClick = onClick
+    )
+}
+
+/** A row of QWERTY keys, each with equal weight. */
+@Composable
+private fun keyRow(
+    keys: List<String>,
+    onKey: (String) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        keys.forEachIndexed { index, key ->
+            val weight = if (key == "Space") 3f else 1f
+            Key3D(
+                key,
+                Modifier.weight(weight),
+                faceHeight = 42.dp,
+                fontSize = 13.sp,
+                onClick = { onKey(key) }
+            )
+        }
+    }
+}
+
+/** A row of shortcut keys styled as accent actions. */
+@Composable
+private fun shortcutRow(keys: List<PcKey>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        keys.forEach { k ->
+            Key3D(
+                k.label,
+                Modifier.weight(1f),
+                base = Accent,
+                faceHeight = 40.dp,
+                fontSize = 12.sp,
+                onClick = { vm.sendPcKey(k) }
+            )
         }
     }
 }
