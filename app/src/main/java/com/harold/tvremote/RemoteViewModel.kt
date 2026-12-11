@@ -62,8 +62,14 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     /** When true, the left mouse button stays held so dragging across the pad moves/drags content. */
     var dragLock by mutableStateOf(false)
         private set
-    /** True when the Keyboard or Touchpad tab is active (full-screen landscape mode). */
+    /** True when the Keyboard or Touchpad tab is in full-screen immersive mode. */
     var isFullScreen by mutableStateOf(false)
+        private set
+
+    fun toggleFullScreen() {
+        isFullScreen = !isFullScreen
+    }
+
     /** True when the Fn function layer is active on the virtual keyboard. */
     var fnLayer by mutableStateOf(false)
         private set

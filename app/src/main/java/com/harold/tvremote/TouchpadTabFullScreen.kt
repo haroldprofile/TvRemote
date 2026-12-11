@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Full-screen landscape virtual mouse / trackpad for PC Remote (v1.7.0). */
+/** Full-screen virtual mouse / trackpad for PC Remote (v1.7.0). */
 @Composable
 fun TouchpadTabFullScreen(vm: RemoteViewModel) {
     val isBluetooth = vm.connectionMode == ConnectionMode.BLUETOOTH

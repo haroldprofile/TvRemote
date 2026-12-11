@@ -121,14 +121,15 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(0) }
     val view = LocalView.current
 
-    // Hide system UI when Keyboard or Touchpad tab is active. Touchpad allows free rotation; keyboard stays landscape.
+    val isKbOrTouchpad = tab == 2 || tab == 3
+    val isFullScreen = vm.isFullScreen && isKbOrTouchpad
+
+    // No forced landscape — let the device rotate naturally (portrait on phones).
+    // Only reverse 180° for IR dongle use case.
     SideEffect {
         val activity = view.context as? Activity
         if (activity == null) return@SideEffect
-        val isKbOrTouchpad = tab == 2 || tab == 3
         val targetOrientation = when {
-            tab == 2 -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED  // Touchpad: allow portrait/landscape rotation
-            tab == 3 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE    // Keyboard: keep landscape
             vm.rotateUi180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
@@ -136,7 +137,7 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
             activity.requestedOrientation = targetOrientation
         }
         val controller = WindowCompat.getInsetsController(activity.window, view)
-        if (isKbOrTouchpad) {
+        if (isFullScreen) {
             controller.hide(WindowInsetsCompat.Type.statusBars())
             controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
@@ -145,8 +146,8 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
         }
     }
 
-    if (tab == 2 || tab == 3) {
-        // Full-screen immersive keyboard / touchpad (landscape).
+    if (isFullScreen) {
+        // Full-screen immersive keyboard / touchpad (opt-in via the Full screen icon).
         Box(
             modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgTop, BgBottom))),
             contentAlignment = Alignment.TopStart
@@ -164,8 +165,8 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = { tab = 0 }) {
-                        Text("Exit", color = Accent, fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = { vm.toggleFullScreen() }) {
+                        Text("Exit full screen", color = Accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 when (tab) {
@@ -176,7 +177,7 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
             }
         }
     } else {
-        CompositionLocalProvider(LocalRotateUi180 provides false) {
+        CompositionLocalProvider(LocalRotateUi180 provides vm.rotateUi180) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -201,6 +202,22 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                                         color = Warn,
                                         fontSize = 13.sp
                                     )
+                                }
+                            }
+                            if (isKbOrTouchpad) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 8.dp)
+                                ) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { vm.toggleFullScreen() }) {
+                                        Text(
+                                            "Full screen",
+                                            color = Accent,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
                             }
                         }

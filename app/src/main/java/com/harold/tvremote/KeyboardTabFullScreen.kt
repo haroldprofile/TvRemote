@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Full-screen landscape virtual keyboard for PC Remote (v1.7.0). */
+/** Full-screen virtual keyboard for PC Remote (v1.7.0). */
 @Composable
 fun KeyboardTabFullScreen(vm: RemoteViewModel) {
     val isBluetooth = vm.connectionMode == ConnectionMode.BLUETOOTH
