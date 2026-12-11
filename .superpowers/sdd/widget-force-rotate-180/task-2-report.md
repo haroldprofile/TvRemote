@@ -41,4 +41,4 @@ Verification should be completed in an environment with Gradle/Android SDK avail
 - `RemoteViewModel` requires an `Application` (AndroidViewModel) and `AppStore` reads shared preferences, so a unit test for `toggleForceRotate180` will need Robolectric or a mocked `Application`/Context — see Task 8 in the plan.
 
 ## Git commits
-9dda77d — "Add forceRotate180 state + toggleForceRotate180() to RemoteViewModel" (on main, based on 17aa473)
+f354b57 — "Add forceRotate180 state + toggleForceRotate180() to RemoteViewModel" (on main, based on 17aa473)
