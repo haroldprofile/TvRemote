@@ -95,7 +95,7 @@ fun TouchpadTab(vm: RemoteViewModel) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .heightIn(min = 450.dp)
+                .height(450.dp)
                 .background(Brush.verticalGradient(listOf(PanelElevated, Panel)), padShape)
                 .border(1.dp, BorderSubtle, padShape)
                 .pointerInput(cursorMode, isBluetooth) {
