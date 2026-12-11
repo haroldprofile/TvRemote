@@ -129,6 +129,36 @@ fun SettingsTab(vm: RemoteViewModel) {
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
+                        "Force rotate app 180°",
+                        color = TextMain,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Tap to flip TV Remote upside down right now. Tap again to return to normal. Same as the home-screen widget." +
+                            if (vm.forceRotate180) " Currently ON." else " Currently OFF.",
+                        color = TextDim,
+                        fontSize = 12.sp
+                    )
+                }
+                Switch(
+                    checked = vm.forceRotate180,
+                    onCheckedChange = { vm.toggleForceRotate180() }
+                )
+            }
+            Key3D(
+                if (vm.forceRotate180) "ROTATE BACK TO NORMAL" else "FORCE ROTATE 180°",
+                Modifier.fillMaxWidth(),
+                base = if (vm.forceRotate180) Accent else KeyBase
+            ) {
+                vm.toggleForceRotate180()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
                         "Auto-rotate 180° for IR dongle",
                         color = TextMain,
                         fontSize = 14.sp,
@@ -451,15 +481,27 @@ private fun ForceRotateAppPickerDialog(vm: RemoteViewModel, onDismiss: () -> Uni
     var search by remember { mutableStateOf("") }
     val apps = remember {
         val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        // 1) Launchable apps via MAIN/LAUNCHER (declared in <queries> so they are visible on Android 11+).
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val launcherApps = pm.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
             .map { info ->
                 PickableApp(
                     label = info.loadLabel(pm).toString(),
                     pkg = info.activityInfo.packageName
                 )
             }
+        // 2) Everything else installed (requires QUERY_ALL_PACKAGES) — catches apps without
+        //    a launcher activity, disabled/hidden icons, clones, etc.
+        val allApps = pm.getInstalledApplications(PackageManager.MATCH_ALL)
+            .map { appInfo ->
+                PickableApp(
+                    label = appInfo.loadLabel(pm).toString(),
+                    pkg = appInfo.packageName
+                )
+            }
+        (launcherApps + allApps)
             .distinctBy { it.pkg }
+            .filter { it.pkg != context.packageName }
             .sortedBy { it.label.lowercase() }
     }
     val filtered = if (search.isBlank()) apps else apps.filter {
