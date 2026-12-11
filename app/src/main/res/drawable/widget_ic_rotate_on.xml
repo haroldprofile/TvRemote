@@ -4,9 +4,14 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Base rotation/refresh icon (white). Tinted at runtime via setColorFilter:
-         dim gray when OFF, accent teal when ON. Task 6 refines these drawables. -->
+    <!-- Subtle drop shadow beneath the icon -->
+    <group android:translationX="0.5" android:translationY="0.5">
+        <path
+            android:fillColor="#3D000000"
+            android:pathData="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.8-2.55 7.74-6h-2.05c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5h4.5c2.48 0 4.5-2.02 4.5-4.5S19.48 6.35 17.65 6.35z" />
+    </group>
+    <!-- Rotation symbol — accent teal (ON state, #FF22A99A) -->
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#FF22A99A"
         android:pathData="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.8-2.55 7.74-6h-2.05c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5h4.5c2.48 0 4.5-2.02 4.5-4.5S19.48 6.35 17.65 6.35z" />
 </vector>
