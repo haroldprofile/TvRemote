@@ -54,6 +54,18 @@
                 android:resource="@xml/tv_remote_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".RotationToggleWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.harold.tvremote.ACTION_ROTATE_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rotation_toggle_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
