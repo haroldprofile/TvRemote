@@ -512,6 +512,7 @@ private fun ForceRotateAppPickerDialog(vm: RemoteViewModel, onDismiss: () -> Uni
     val notAppliedApps = filtered.filter { it.pkg !in selected }
     var tab by remember { mutableStateOf(0) } // 0=All, 1=Applied, 2=Not applied
 
+    @Composable
     fun appRow(app: PickableApp) {
         val isOn = app.pkg in selected
         Row(
