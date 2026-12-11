@@ -121,15 +121,13 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(0) }
     val view = LocalView.current
 
-    val isKbOrTouchpad = tab == 2 || tab == 3
-    val isFullScreen = vm.isFullScreen && isKbOrTouchpad
-
     // No forced landscape — let the device rotate naturally (portrait on phones).
-    // Only reverse 180° for IR dongle use case.
+    // Reverse 180° when forceRotate180 (widget) or rotateUi180 (IR dongle) is set.
     SideEffect {
         val activity = view.context as? Activity
         if (activity == null) return@SideEffect
         val targetOrientation = when {
+            vm.forceRotate180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             vm.rotateUi180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
@@ -137,46 +135,10 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
             activity.requestedOrientation = targetOrientation
         }
         val controller = WindowCompat.getInsetsController(activity.window, view)
-        if (isFullScreen) {
-            controller.hide(WindowInsetsCompat.Type.statusBars())
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.show(WindowInsetsCompat.Type.statusBars())
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        }
+        controller.show(WindowInsetsCompat.Type.statusBars())
+        controller.show(WindowInsetsCompat.Type.systemBars())
     }
 
-    if (isFullScreen) {
-        // Full-screen immersive keyboard / touchpad (opt-in via the Full screen icon).
-        Box(
-            modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgTop, BgBottom))),
-            contentAlignment = Alignment.TopStart
-        ) {
-            if (vm.showPairing) PairingDialog(vm)
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (tab == 2) "Touchpad" else "Keyboard",
-                        color = TextMain,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { vm.toggleFullScreen() }) {
-                        Text("Exit full screen", color = Accent, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                when (tab) {
-                    2 -> TouchpadTabFullScreen(vm)
-                    3 -> KeyboardTabFullScreen(vm)
-                    else -> Box(Modifier.fillMaxSize())
-                }
-            }
-        }
-    } else {
         CompositionLocalProvider(LocalRotateUi180 provides vm.rotateUi180) {
             Box(
                 modifier = Modifier
@@ -204,22 +166,7 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                                     )
                                 }
                             }
-                            if (isKbOrTouchpad) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 8.dp)
-                                ) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { vm.toggleFullScreen() }) {
-                                        Text(
-                                            "Full screen",
-                                            color = Accent,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                            }
+
                         }
                     },
                     bottomBar = {
@@ -273,7 +220,6 @@ fun TvRemoteApp(vm: RemoteViewModel = viewModel()) {
                 }
             }
         }
-    }
 }
 
 @Composable
