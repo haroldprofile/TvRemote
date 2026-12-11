@@ -62,6 +62,14 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     /** When true, the left mouse button stays held so dragging across the pad moves/drags content. */
     var dragLock by mutableStateOf(false)
         private set
+    /** When true, the entire UI is rotated 180° (upside down). Loaded from and persisted in AppStore. */
+    var forceRotate180 by mutableStateOf(store.forceRotate180)
+        private set
+    /** Flips forceRotate180 and persists the new value to the store. */
+    fun toggleForceRotate180() {
+        forceRotate180 = !forceRotate180
+        store.forceRotate180 = forceRotate180
+    }
     /** True when the Keyboard or Touchpad tab is in full-screen immersive mode. */
     var isFullScreen by mutableStateOf(false)
         private set
