@@ -70,6 +70,21 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         forceRotate180 = !forceRotate180
         store.forceRotate180 = forceRotate180
     }
+
+    /** Packages shown upside down while foreground (see ForceRotateAccessibilityService). */
+    var forceRotatePackages by mutableStateOf(store.forceRotatePackages)
+        private set
+
+    fun setForceRotatePackages(packages: Set<String>) {
+        forceRotatePackages = packages
+        store.forceRotatePackages = packages
+    }
+
+    fun toggleForceRotatePackage(pkg: String) {
+        val next = forceRotatePackages.toMutableSet()
+        if (!next.add(pkg)) next.remove(pkg)
+        setForceRotatePackages(next)
+    }
     /** True when the Keyboard or Touchpad tab is in full-screen immersive mode. */
     var isFullScreen by mutableStateOf(false)
         private set

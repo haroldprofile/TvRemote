@@ -53,6 +53,13 @@ class AppStore(context: Context) {
             prefs.edit().putBoolean("force_rotate_180", value).apply()
         }
 
+    /** Packages that should be shown upside down (180°) while in the foreground. */
+    var forceRotatePackages: Set<String>
+        get() = prefs.getStringSet("force_rotate_packages", emptySet()) ?: emptySet()
+        set(value) {
+            prefs.edit().putStringSet("force_rotate_packages", value).apply()
+        }
+
     var irCategory: ApplianceCategory
         get() = ApplianceCategory.values().firstOrNull { it.name == prefs.getString("ir_category", null) }
             ?: ApplianceCategory.TV

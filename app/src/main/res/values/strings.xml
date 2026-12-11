@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="force_rotate_service_label">TV Remote force-rotate</string>
+    <string name="force_rotate_service_description">Shows the apps you choose in TV Remote upside down (180°) while they are open, then restores normal rotation when you leave them.</string>
+</resources>

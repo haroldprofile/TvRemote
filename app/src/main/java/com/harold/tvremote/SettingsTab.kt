@@ -1,5 +1,12 @@
 package com.harold.tvremote
 
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings as AndroidSettings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -28,9 +35,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -133,6 +144,8 @@ fun SettingsTab(vm: RemoteViewModel) {
                 )
             }
         }
+
+        ForceRotateAppsSection(vm)
 
         SectionCard("Updates") {
             Text("Installed version: ${vm.currentVersion()}", color = TextMain)
@@ -353,6 +366,149 @@ fun UpdateProgressIndicator(updateText: String) {
             )
         }
     }
+}
+
+/** One launchable app shown in the force-rotate picker. */
+private data class PickableApp(val label: String, val pkg: String)
+
+@Composable
+private fun ForceRotateAppsSection(vm: RemoteViewModel) {
+    val context = LocalContext.current
+    var showPicker by remember { mutableStateOf(false) }
+    var canWrite by remember { mutableStateOf(ForceRotateAccessibilityService.canWriteSettings(context)) }
+    var serviceOn by remember { mutableStateOf(ForceRotateAccessibilityService.isEnabled(context)) }
+
+    SectionCard("Force-rotate apps 180°") {
+        Text(
+            "Chosen apps open upside down automatically. Normal rotation is restored when you leave them. " +
+                "Needs both permissions below.",
+            color = TextDim,
+            fontSize = 13.sp
+        )
+        Text(
+            "Modify system settings: " + if (canWrite) "Granted" else "Not granted",
+            color = if (canWrite) Accent else TextMain,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (!canWrite) {
+            Key3D("Allow modifying system settings", Modifier.fillMaxWidth()) {
+                context.startActivity(
+                    Intent(AndroidSettings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+        Text(
+            "Watcher service (Accessibility): " + if (serviceOn) "On" else "Off",
+            color = if (serviceOn) Accent else TextMain,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (!serviceOn) {
+            Key3D("Open Accessibility settings", Modifier.fillMaxWidth()) {
+                context.startActivity(
+                    Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+            Text(
+                "Then turn on “TV Remote force-rotate”.",
+                color = TextDim,
+                fontSize = 12.sp
+            )
+        }
+        Text(
+            "Selected: ${vm.forceRotatePackages.size} app(s)",
+            color = TextMain,
+            fontSize = 13.sp
+        )
+        Key3D("Choose apps to force-rotate", Modifier.fillMaxWidth(), base = Accent) {
+            canWrite = ForceRotateAccessibilityService.canWriteSettings(context)
+            serviceOn = ForceRotateAccessibilityService.isEnabled(context)
+            showPicker = true
+        }
+        Text(
+            "Tip: statuses refresh when you tap “Choose apps”. After granting a permission, return here and tap it again.",
+            color = TextDim,
+            fontSize = 12.sp
+        )
+    }
+
+    if (showPicker) {
+        ForceRotateAppPickerDialog(
+            vm = vm,
+            onDismiss = { showPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun ForceRotateAppPickerDialog(vm: RemoteViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var search by remember { mutableStateOf("") }
+    val apps = remember {
+        val pm = context.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .map { info ->
+                PickableApp(
+                    label = info.loadLabel(pm).toString(),
+                    pkg = info.activityInfo.packageName
+                )
+            }
+            .distinctBy { it.pkg }
+            .sortedBy { it.label.lowercase() }
+    }
+    val filtered = if (search.isBlank()) apps else apps.filter {
+        it.label.contains(search, ignoreCase = true) || it.pkg.contains(search, ignoreCase = true)
+    }
+    val selected = vm.forceRotatePackages
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Force-rotate 180°") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text("Search apps") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                )
+                Text(
+                    "${selected.size} selected · ${filtered.size} shown",
+                    color = TextDim,
+                    fontSize = 12.sp
+                )
+                LazyColumn(modifier = Modifier.height(340.dp)) {
+                    items(filtered, key = { it.pkg }) { app ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { vm.toggleForceRotatePackage(app.pkg) }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = app.pkg in selected,
+                                onCheckedChange = { vm.toggleForceRotatePackage(app.pkg) }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.label, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(app.pkg, color = TextDim, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Done") }
+        }
+    )
 }
 
 @Composable
