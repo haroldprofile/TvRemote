@@ -508,6 +508,35 @@ private fun ForceRotateAppPickerDialog(vm: RemoteViewModel, onDismiss: () -> Uni
         it.label.contains(search, ignoreCase = true) || it.pkg.contains(search, ignoreCase = true)
     }
     val selected = vm.forceRotatePackages
+    val appliedApps = filtered.filter { it.pkg in selected }
+    val notAppliedApps = filtered.filter { it.pkg !in selected }
+    var tab by remember { mutableStateOf(0) } // 0=All, 1=Applied, 2=Not applied
+
+    fun appRow(app: PickableApp) {
+        val isOn = app.pkg in selected
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { vm.toggleForceRotatePackage(app.pkg) }
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = isOn,
+                onCheckedChange = { vm.toggleForceRotatePackage(app.pkg) }
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(app.label, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(app.pkg, color = TextDim, fontSize = 11.sp)
+            }
+            Text(
+                if (isOn) "APPLIED" else "—",
+                color = if (isOn) Accent else TextDim,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -522,27 +551,67 @@ private fun ForceRotateAppPickerDialog(vm: RemoteViewModel, onDismiss: () -> Uni
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Key3D("All (${filtered.size})", Modifier.weight(1f),
+                        base = if (tab == 0) Accent else KeyBase, fontSize = 12.sp) { tab = 0 }
+                    Key3D("Applied (${appliedApps.size})", Modifier.weight(1f),
+                        base = if (tab == 1) Accent else KeyBase, fontSize = 12.sp) { tab = 1 }
+                    Key3D("Not applied (${notAppliedApps.size})", Modifier.weight(1f),
+                        base = if (tab == 2) Accent else KeyBase, fontSize = 12.sp) { tab = 2 }
+                }
                 Text(
-                    "${selected.size} selected · ${filtered.size} shown",
+                    "${selected.size} selected for force-rotate",
                     color = TextDim,
                     fontSize = 12.sp
                 )
-                LazyColumn(modifier = Modifier.height(340.dp)) {
-                    items(filtered, key = { it.pkg }) { app ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { vm.toggleForceRotatePackage(app.pkg) }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = app.pkg in selected,
-                                onCheckedChange = { vm.toggleForceRotatePackage(app.pkg) }
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(app.label, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text(app.pkg, color = TextDim, fontSize = 11.sp)
+                LazyColumn(modifier = Modifier.height(380.dp)) {
+                    when (tab) {
+                        1 -> {
+                            item(key = "__applied_header") {
+                                Text("APPLIED — these open upside down",
+                                    color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (appliedApps.isEmpty()) {
+                                item(key = "__applied_empty") {
+                                    Text("No apps applied yet. Switch to All and tick an app.",
+                                        color = TextDim, fontSize = 12.sp)
+                                }
+                            }
+                            items(appliedApps, key = { it.pkg }) { app -> appRow(app) }
+                        }
+                        2 -> {
+                            item(key = "__not_header") {
+                                Text("NOT APPLIED — normal rotation",
+                                    color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (notAppliedApps.isEmpty()) {
+                                item(key = "__not_empty") {
+                                    Text("Everything shown is applied.",
+                                        color = TextDim, fontSize = 12.sp)
+                                }
+                            }
+                            items(notAppliedApps, key = { it.pkg }) { app -> appRow(app) }
+                        }
+                        else -> {
+                            if (appliedApps.isNotEmpty()) {
+                                item(key = "__all_applied_header") {
+                                    Text("APPLIED (${appliedApps.size})",
+                                        color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                items(appliedApps, key = { it.pkg }) { app -> appRow(app) }
+                            }
+                            if (notAppliedApps.isNotEmpty()) {
+                                item(key = "__all_not_header") {
+                                    Text("NOT APPLIED (${notAppliedApps.size})",
+                                        color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                items(notAppliedApps, key = { "x_" + it.pkg }) { app -> appRow(app) }
+                            }
+                            if (filtered.isEmpty()) {
+                                item(key = "__all_empty") {
+                                    Text("No apps match your search.",
+                                        color = TextDim, fontSize = 12.sp)
+                                }
                             }
                         }
                     }

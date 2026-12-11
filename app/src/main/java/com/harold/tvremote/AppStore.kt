@@ -1,6 +1,7 @@
 package com.harold.tvremote
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -52,6 +53,15 @@ class AppStore(context: Context) {
         set(value) {
             prefs.edit().putBoolean("force_rotate_180", value).apply()
         }
+
+    /** True when [listener] should be notified of rotation-pref changes. */
+    fun addForceRotateListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun removeForceRotateListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
 
     /** Packages that should be shown upside down (180°) while in the foreground. */
     var forceRotatePackages: Set<String>

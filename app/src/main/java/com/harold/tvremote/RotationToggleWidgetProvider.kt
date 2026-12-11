@@ -7,11 +7,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import kotlin.concurrent.thread
 
 /**
  * 1x1 widget that toggles [AppStore.forceRotate180] on tap and reflects the on/off
- * state through the icon tint (accent teal when ON, dim gray when OFF).
+ * state with a teal ON / gray OFF glass tile, icon, and status text.
  */
 class RotationToggleWidgetProvider : AppWidgetProvider() {
 
@@ -25,15 +24,10 @@ class RotationToggleWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent.action != ACTION_ROTATE_TOGGLE) return
 
-        val pendingResult = goAsync()
-        thread(name = "tvremote-widget-rotate-toggle") {
-            try {
-                val store = AppStore(context)
-                store.forceRotate180 = !store.forceRotate180
-            } finally {
-                pendingResult.finish()
-            }
-        }
+        // Flip synchronously on the main thread. The previous async version raced:
+        // refreshAll() repainted the widget with the OLD state before the flip landed.
+        val store = AppStore(context)
+        store.forceRotate180 = !store.forceRotate180
         refreshAll(context)
     }
 
@@ -57,8 +51,16 @@ class RotationToggleWidgetProvider : AppWidgetProvider() {
             val store = AppStore(context)
             val isOn = store.forceRotate180
 
+            val bgRes = if (isOn) R.drawable.widget_bg_glass_on else R.drawable.widget_bg_glass_off
+            val iconRes = if (isOn) R.drawable.widget_ic_rotate_on else R.drawable.widget_ic_rotate_off
+            val tint = if (isOn) ICON_ON_COLOR else ICON_OFF_COLOR
+
             val views = RemoteViews(context.packageName, R.layout.widget_rotation_toggle)
-            views.setInt(R.id.widget_rotate_icon, "setColorFilter", if (isOn) ICON_ON_COLOR else ICON_OFF_COLOR)
+            views.setInt(R.id.widget_root, "setBackgroundResource", bgRes)
+            views.setImageViewResource(R.id.widget_rotate_icon, iconRes)
+            views.setInt(R.id.widget_rotate_icon, "setColorFilter", tint)
+            views.setTextViewText(R.id.widget_rotate_label, "Rotate")
+            views.setTextViewText(R.id.widget_rotate_state, if (isOn) "ON" else "OFF")
 
             val toggleIntent = Intent(context, RotationToggleWidgetProvider::class.java).apply {
                 action = ACTION_ROTATE_TOGGLE
@@ -70,7 +72,8 @@ class RotationToggleWidgetProvider : AppWidgetProvider() {
                 toggleIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.widget_rotate_icon, pi)
+            // Whole tile is the tap target (bigger hit area than the icon alone).
+            views.setOnClickPendingIntent(R.id.widget_root, pi)
 
             manager.updateAppWidget(appWidgetId, views)
         }

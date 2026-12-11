@@ -3,31 +3,40 @@ package com.harold.tvremote
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import android.view.Surface
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
 
 /**
  * Watches which app is in the foreground. While one of the packages chosen in
  * Settings ([AppStore.forceRotatePackages]) is foreground, the device rotation
- * is locked to 180° (upside down) via system settings; when the user leaves
- * that app, auto-rotate is restored.
+ * is locked to 180° via system settings; when the user leaves that app,
+ * auto-rotate is restored.
  *
- * Requires: WRITE_SETTINGS ("Modify system settings") granted by the user, and
- * this service enabled in Android Accessibility settings. Does nothing if the
- * WRITE_SETTINGS grant is missing.
+ * Detection uses the event's own package name first (works even with
+ * canRetrieveWindowContent=false, which is required on Samsung One UI),
+ * with window/root checks as fallback. A short debounce re-check handles
+ * Samsung's split-window announcements where the first event still carries
+ * the previous app.
+ *
+ * Requires: WRITE_SETTINGS granted, and this service enabled in Accessibility.
  */
 class ForceRotateAccessibilityService : AccessibilityService() {
 
     private var currentlyFlipped = false
+    private var lastPkg: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val recheck = Runnable { reconcile(lastPkg) }
 
     override fun onServiceConnected() {
         val info = serviceInfo
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
             AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        info.feedbackType = 0 // no spoken/haptic feedback
-        info.notificationTimeout = 100
+        info.feedbackType = 0
+        info.notificationTimeout = 50
         serviceInfo = info
     }
 
@@ -37,11 +46,28 @@ class ForceRotateAccessibilityService : AccessibilityService() {
             event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
 
-        val pkg = foregroundPackage() ?: return
-        val shouldFlip = pkg in AppStore(this).forceRotatePackages
-        if (shouldFlip == currentlyFlipped) return
-        if (!setSystemRotation(flipped = shouldFlip)) return
-        currentlyFlipped = shouldFlip
+        // Primary signal: the event's package (no window-content access needed).
+        val eventPkg = event.packageName?.toString()?.takeIf { it.isNotBlank() }
+        if (eventPkg != null) {
+            lastPkg = eventPkg
+            reconcile(eventPkg)
+            // Samsung often delivers the old app first, then the new one a
+            // beat later. Re-reconcile with the freshest known package.
+            handler.removeCallbacks(recheck)
+            handler.postDelayed(recheck, 350)
+            return
+        }
+
+        // Fallback: active window root.
+        val rootPkg = try {
+            rootInActiveWindow?.packageName?.toString()
+        } catch (_: Exception) {
+            null
+        }
+        if (!rootPkg.isNullOrBlank()) {
+            lastPkg = rootPkg
+            reconcile(rootPkg)
+        }
     }
 
     override fun onInterrupt() {
@@ -49,26 +75,20 @@ class ForceRotateAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(recheck)
         restoreRotation()
         super.onDestroy()
     }
 
-    /** Package of the focused app window, or null if none can be determined. */
-    private fun foregroundPackage(): String? {
-        val focused = try {
-            windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
-        } catch (_: SecurityException) {
-            null
-        }
-        val pkg = focused?.root?.packageName?.toString()
-        if (!pkg.isNullOrBlank()) return pkg
-
-        // Fallback: active window's root package.
-        return try {
-            rootInActiveWindow?.packageName?.toString()
-        } catch (_: Exception) {
-            null
-        }
+    private fun reconcile(pkg: String?) {
+        if (pkg.isNullOrBlank()) return
+        // SystemUI / our own window never counts as "user left the app" noise:
+        // dialogs and permission sheets keep the underlying app foreground.
+        val shouldFlip = pkg in AppStore(this).forceRotatePackages
+        if (shouldFlip == currentlyFlipped) return
+        val ok = setSystemRotation(flipped = shouldFlip)
+        Log.d(TAG, "pkg=$pkg shouldFlip=$shouldFlip applied=$ok canWrite=${Settings.System.canWrite(this)}")
+        if (ok) currentlyFlipped = shouldFlip
     }
 
     /**
@@ -85,7 +105,8 @@ class ForceRotateAccessibilityService : AccessibilityService() {
                 restoreRotationInternal()
             }
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "setSystemRotation failed", e)
             false
         }
     }
@@ -93,9 +114,8 @@ class ForceRotateAccessibilityService : AccessibilityService() {
     private fun restoreRotation() {
         if (!currentlyFlipped) return
         try {
-            restoreRotationInternal()
+            if (Settings.System.canWrite(this)) restoreRotationInternal()
         } catch (_: Exception) {
-            // Nothing sensible to do; next foreground check will reconcile.
         }
         currentlyFlipped = false
     }
@@ -105,6 +125,8 @@ class ForceRotateAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val TAG = "ForceRotate"
+
         /** True when this service is enabled by the user in Accessibility settings. */
         fun isEnabled(context: Context): Boolean {
             val expected = ComponentName(context, ForceRotateAccessibilityService::class.java)

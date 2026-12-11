@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
@@ -75,6 +76,29 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     private val _forceRotatePackages = mutableStateOf(store.forceRotatePackages)
     val forceRotatePackages: Set<String>
         get() = _forceRotatePackages.value
+
+    // Keep rotation state in sync live (widget taps flip the pref in the background)
+    // so the running app applies without a restart.
+    private val forceRotatePrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            "force_rotate_180" -> {
+                val now = store.forceRotate180
+                mainHandler.post {
+                    if (forceRotate180 != now) forceRotate180 = now
+                }
+            }
+            "force_rotate_packages" -> {
+                val now = store.forceRotatePackages
+                mainHandler.post {
+                    if (_forceRotatePackages.value != now) _forceRotatePackages.value = now
+                }
+            }
+        }
+    }
+
+    init {
+        store.addForceRotateListener(forceRotatePrefListener)
+    }
 
     fun updateForceRotatePackages(packages: Set<String>) {
         _forceRotatePackages.value = packages
@@ -1218,6 +1242,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        store.removeForceRotateListener(forceRotatePrefListener)
         if (usbReceiverRegistered) {
             try {
                 ctx.unregisterReceiver(usbPermissionReceiver)
