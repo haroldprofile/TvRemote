@@ -41,9 +41,9 @@ class RotationToggleWidgetProvider : AppWidgetProvider() {
         const val ACTION_ROTATE_TOGGLE = "com.harold.tvremote.ACTION_ROTATE_TOGGLE"
 
         /** Accent teal used when forceRotate180 is ON (matches the app's dark-theme accent). */
-        private const val ICON_ON_COLOR = 0xFF22A99A
+        private val ICON_ON_COLOR = 0xFF22A99A.toInt()
         /** Dim gray used when forceRotate180 is OFF. */
-        private const val ICON_OFF_COLOR = 0xFF9AA0AA
+        private val ICON_OFF_COLOR = 0xFF9AA0AA.toInt()
 
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
