@@ -47,6 +47,12 @@ class AppStore(context: Context) {
             prefs.edit().putBoolean("auto_rotate_ir_dongle", value).apply()
         }
 
+    var forceRotate180: Boolean
+        get() = prefs.getBoolean("force_rotate_180", false)
+        set(value) {
+            prefs.edit().putBoolean("force_rotate_180", value).apply()
+        }
+
     var irCategory: ApplianceCategory
         get() = ApplianceCategory.values().firstOrNull { it.name == prefs.getString("ir_category", null) }
             ?: ApplianceCategory.TV
