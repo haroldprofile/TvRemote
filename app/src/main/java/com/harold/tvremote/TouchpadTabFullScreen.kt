@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
@@ -38,7 +41,10 @@ fun TouchpadTabFullScreen(vm: RemoteViewModel) {
     val padShape = RoundedCornerShape(28.dp)
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // ----- DPI + Drag Lock controls -----
@@ -76,6 +82,7 @@ fun TouchpadTabFullScreen(vm: RemoteViewModel) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(450.dp)
                 .background(Brush.verticalGradient(listOf(PanelElevated, Panel)), padShape)
                 .border(1.dp, BorderSubtle, padShape)
                 .pointerInput(true, isBluetooth) {
